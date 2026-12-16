@@ -49,7 +49,7 @@ if (mongoEnvLoadResult.source === '.env.txt') console.warn('MongoDB bağlantı a
 
 // Shipping price must be explicitly configured by the store owner. Never silently
 // accept orders with a zero shipping charge when no delivery price has been set.
-function getShippingConfig() {
+function baseShippingConfig() {
   try { const savedData=db(); const saved=savedData.storeSettings&&savedData.storeSettings.shipping; if(saved&&typeof saved==='object') { const fee=Number(saved.fee),threshold=saved.freeThreshold==null?null:Number(saved.freeThreshold); if(!saved.configured)return {configured:false,fee:0,freeThreshold:null}; if(!Number.isFinite(fee)||fee<0||fee>100000)return {configured:false,fee:0,freeThreshold:null,invalid:true}; if(threshold!==null&&(!Number.isFinite(threshold)||threshold<0||threshold>10000000))return {configured:false,fee:0,freeThreshold:null,invalid:true}; return {configured:true,fee:Math.round(fee*100)/100,freeThreshold:threshold}; } } catch(error) { /* Fall back to environment configuration during bootstrap. */ }
   const rawFee=String(process.env.SHIPPING_FLAT_RATE==null?'':process.env.SHIPPING_FLAT_RATE).trim();
   if(!rawFee)return {configured:false,fee:0,freeThreshold:null};
@@ -60,11 +60,58 @@ function getShippingConfig() {
   if(rawThreshold){freeThreshold=Number(rawThreshold);if(!Number.isFinite(freeThreshold)||freeThreshold<0||freeThreshold>10000000)return {configured:false,fee:0,freeThreshold:null,invalid:true};}
   return {configured:true,fee:Math.round(fee*100)/100,freeThreshold:freeThreshold};
 }
-function calculateShipping(subtotal) {
+function sanitizeShippingMethods(list) {
+  const out=[],seen=new Set();
+  (Array.isArray(list)?list:[]).slice(0,8).forEach(function(m,index){
+    if(!m||typeof m!=='object')return;
+    const name=String(m.name||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,60);
+    const fee=Number(m.fee);
+    const rawThreshold=m.freeThreshold==null||m.freeThreshold===''?null:Number(m.freeThreshold);
+    if(!name||!Number.isFinite(fee)||fee<0||fee>100000)return;
+    if(rawThreshold!==null&&(!Number.isFinite(rawThreshold)||rawThreshold<0||rawThreshold>10000000))return;
+    let id=String(m.id||'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40);
+    if(!id)id='kargo-'+(index+1);
+    while(seen.has(id))id=id+'-'+(index+1);
+    seen.add(id);
+    const tu=String(m.trackUrl||'').trim();
+    out.push({id:id,trackUrl:(/^https:\/\/[^\s"'<>]{4,290}$/.test(tu)&&tu.indexOf('{no}')>=0)?tu:'',name:name,estimate:String(m.estimate||'').replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,80),fee:Math.round(fee*100)/100,freeThreshold:rawThreshold,active:m.active!==false});
+  });
+  return out;
+}
+// Birden fazla kargo seçeneği: yönetimden tanımlanır, müşteri ödeme adımında seçer.
+function getShippingConfig() {
+  const base=baseShippingConfig();
+  if(!base.configured)return base;
+  let saved=null;
+  try{const sd=db();saved=sd.storeSettings&&sd.storeSettings.shipping;}catch(e){}
+  if(saved&&Array.isArray(saved.methods)&&saved.methods.length){
+    const active=sanitizeShippingMethods(saved.methods).filter(function(m){return m.active;});
+    if(!active.length)return {configured:false,fee:0,freeThreshold:null,methods:[]};
+    return {configured:true,fee:active[0].fee,freeThreshold:active[0].freeThreshold,methods:active};
+  }
+  return Object.assign({},base,{methods:[{id:'standart',name:'Standart Kargo',estimate:'',fee:base.fee,freeThreshold:base.freeThreshold,active:true}]});
+}
+function orderTrackingUrl(order) {
+  try{
+    if(!order||!order.trackingNumber||!order.carrier)return '';
+    const sh=db().storeSettings&&db().storeSettings.shipping;
+    const ms=sh&&Array.isArray(sh.methods)?sanitizeShippingMethods(sh.methods):[];
+    const c=String(order.carrier).trim().toLocaleLowerCase('tr-TR');
+    const m=ms.find(function(x){return x.trackUrl&&x.name.toLocaleLowerCase('tr-TR')===c;});
+    return m?m.trackUrl.replace('{no}',encodeURIComponent(String(order.trackingNumber))):'';
+  }catch(e){return '';}
+}
+function calculateShipping(subtotal, methodId) {
   const config=getShippingConfig();
-  if(!config.configured)return {configured:false,fee:null,freeThreshold:null,freeShipping:false,invalid:!!config.invalid};
-  const freeShipping=config.freeThreshold!==null&&Number(subtotal)>=config.freeThreshold;
-  return {configured:true,fee:freeShipping?0:config.fee,freeThreshold:config.freeThreshold,freeShipping:freeShipping};
+  if(!config.configured)return {configured:false,fee:null,freeThreshold:null,freeShipping:false,invalid:!!config.invalid,options:[]};
+  const options=config.methods.map(function(m){
+    const free=m.freeThreshold!==null&&Number(subtotal)>=m.freeThreshold;
+    return {id:m.id,name:m.name,estimate:m.estimate||'',fee:free?0:m.fee,baseFee:m.fee,freeThreshold:m.freeThreshold,freeShipping:free};
+  });
+  const wanted=String(methodId==null?'':methodId).trim();
+  const selected=wanted?options.find(function(o){return o.id===wanted;}):options[0];
+  if(!selected)return {configured:true,invalidMethod:true,fee:null,freeThreshold:null,freeShipping:false,options:options};
+  return {configured:true,fee:selected.fee,freeThreshold:selected.freeThreshold,freeShipping:selected.freeShipping,methodId:selected.id,methodName:selected.name,estimate:selected.estimate,options:options};
 }
 
 function getSeller(data) {
@@ -1209,7 +1256,7 @@ app.get('/api/cart',(req,res)=>{
   const d=db(),cart=readCart(req,d).map(function(i){return Object.assign({},i,{lineKey:cartLineKey(i),product:d.products.find(p=>p.id===i.productId)});}).filter(i=>i.product);
   res.set('Cache-Control','no-store');
   const subtotal=Math.round(cart.reduce((sum,i)=>sum+(Number(i.product.salePrice||i.product.price)||0)*Number(i.qty||0),0)*100)/100;
-  const shipping=calculateShipping(subtotal);
+  const shipping=calculateShipping(subtotal,req.query&&req.query.shippingMethod);
   res.json({items:cart,total:subtotal,subtotal:subtotal,shipping:shipping,grandTotal:shipping.configured?Math.round((subtotal+shipping.fee)*100)/100:null});
 });
 app.post('/api/cart/update',(req,res)=>{
@@ -1299,7 +1346,7 @@ function parseShippingAddress(input) {
   if(value.address.length<10)return {error:'Açık teslimat adresi en az 10 karakter olmalıdır.'};
   return {value:value};
 }
-function buildOrderItems(d, cart) {
+function buildOrderItems(d, cart, shippingMethodId) {
   const items=[];let total=0;const productQuantities={};
   if(!Array.isArray(cart)||!cart.length)return {status:400,error:'Sepetiniz boş.'};
   for(const i of cart){
@@ -1321,10 +1368,11 @@ function buildOrderItems(d, cart) {
   }
   const subtotal=Math.round(total*100)/100;
   if(!Number.isFinite(subtotal)||subtotal<=0)return {status:400,error:'Sipariş toplamı hesaplanamadı.'};
-  const shipping=calculateShipping(subtotal);
+  const shipping=calculateShipping(subtotal,shippingMethodId);
+  if(shipping.configured&&shipping.invalidMethod)return {status:400,error:'Seçtiğin kargo seçeneği geçerli değil. Lütfen kargo seçimini yenile.'};
   if(!shipping.configured)return {status:503,error:shipping.invalid?'Mağazanın kargo ayarı geçersiz. Lütfen daha sonra tekrar deneyin.':'Mağazanın kargo ücreti henüz tanımlanmadığı için şu anda sipariş alınamıyor.'};
   const shippingFee=Number(shipping.fee||0);
-  return {items,subtotal,shipping,shippingFee,total:Math.round((subtotal+shippingFee)*100)/100};
+  return {items,subtotal,shipping,shippingFee,shippingMethodId:shipping.methodId,shippingMethodName:shipping.methodName,total:Math.round((subtotal+shippingFee)*100)/100};
 }
 // Ödeme adımında, onaydan önce siparişe özel sözleşme metinlerini gösterir.
 app.post('/api/checkout/contracts',requireAuth,(req,res)=>{
@@ -1339,11 +1387,11 @@ app.post('/api/checkout/contracts',requireAuth,(req,res)=>{
   if(!legal.sellerComplete(seller))return res.status(503).json({error:'Mağaza satıcı bilgileri henüz tamamlanmadığı için şu anda sipariş alınamıyor.'});
   const customer=d.users.find(u=>Number(u.id)===Number(req.session.user.id));
   if(!customer)return res.status(401).json({error:'Hesabınız doğrulanamadı. Lütfen yeniden giriş yapın.'});
-  const built=buildOrderItems(d,readCart(req,d));
+  const built=buildOrderItems(d,readCart(req,d),body.shippingMethod);
   if(built.error)return res.status(built.status).json({error:built.error});
-  const draft={customer:parsed.value.name,email:customer.email,phone:parsed.value.phone,shippingAddress:parsed.value,items:built.items,subtotal:built.subtotal,shippingFee:built.shippingFee,total:built.total,payment:payment};
+  const draft={customer:parsed.value.name,email:customer.email,phone:parsed.value.phone,shippingAddress:parsed.value,items:built.items,subtotal:built.subtotal,shippingFee:built.shippingFee,shippingMethodName:built.shippingMethodName,total:built.total,payment:payment};
   const meta={date:new Date()};
-  res.json({version:legal.CONTRACT_VERSION,items:built.items.map(i=>({name:i.name,qty:i.qty,price:i.price,size:i.size,color:i.color})),subtotal:built.subtotal,shippingFee:built.shippingFee,total:built.total,
+  res.json({version:legal.CONTRACT_VERSION,items:built.items.map(i=>({name:i.name,qty:i.qty,price:i.price,size:i.size,color:i.color})),subtotal:built.subtotal,shippingFee:built.shippingFee,shippingMethod:built.shippingMethodId,shippingMethodName:built.shippingMethodName,total:built.total,
     preInfoHtml:legal.renderPreInfo(draft,seller,meta),contractHtml:legal.renderContract(draft,seller,meta)});
 });
 function orderContractsPage(order) {
@@ -1385,7 +1433,7 @@ function notifyOrderCreated(order) {
     payText='\nÖdeme bilgileri (Havale / EFT)\nBanka: '+bank.bankName+'\nHesap sahibi: '+bank.accountHolder+'\nIBAN: '+bank.iban+'\nAçıklama: '+(order.transferReference||('SZYASTORE #'+order.id))+'\n'+(order.paymentDeadline?'Son ödeme zamanı: '+legal.formatDate(order.paymentDeadline)+'\n':'');
     payHtml='<h2>Havale / EFT bilgileri</h2><table class="contract-table"><tr><th>Banka</th><td>'+legal.esc(bank.bankName)+'</td></tr><tr><th>Hesap sahibi</th><td>'+legal.esc(bank.accountHolder)+'</td></tr><tr><th>IBAN</th><td>'+legal.esc(bank.iban)+'</td></tr><tr><th>Açıklama</th><td>'+legal.esc(order.transferReference||('SZYASTORE #'+order.id))+'</td></tr>'+(order.paymentDeadline?'<tr><th>Son ödeme zamanı</th><td>'+legal.esc(legal.formatDate(order.paymentDeadline))+'</td></tr>':'')+'</table>';
   }
-  const text='Merhaba '+order.customer+',\n\nSiparişin alındı. Sipariş numaran: #'+order.id+'\n\n'+orderItemsText(order)+'\nKargo: '+(Number(order.shippingFee)===0?'Ücretsiz':legal.money(order.shippingFee))+'\nToplam: '+legal.money(order.total)+'\n'+payText+'\nSiparişinin durumunu '+(base?base+'/hesabim':'Hesabım')+' sayfasından takip edebilirsin. Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi bu e-postanın HTML sürümünde yer almaktadır.\n\nSZYASTORE';
+  const text='Merhaba '+order.customer+',\n\nSiparişin alındı. Sipariş numaran: #'+order.id+'\n\n'+orderItemsText(order)+'\nKargo'+(order.shippingMethodName?' ('+order.shippingMethodName+')':'')+': '+(Number(order.shippingFee)===0?'Ücretsiz':legal.money(order.shippingFee))+'\nToplam: '+legal.money(order.total)+'\n'+payText+'\nSiparişinin durumunu '+(base?base+'/hesabim':'Hesabım')+' sayfasından takip edebilirsin. Ön Bilgilendirme Formu ve Mesafeli Satış Sözleşmesi bu e-postanın HTML sürümünde yer almaktadır.\n\nSZYASTORE';
   const meta={date:order.contracts&&order.contracts.acceptedAt||order.createdAtIso};
   const html=mailShell('Siparişin alındı – #'+order.id,'<p>Merhaba '+legal.esc(order.customer)+', siparişin bize ulaştı. Teşekkür ederiz.</p>'+payHtml+(base?'<p><a href="'+legal.esc(base)+'/hesabim">Siparişini Hesabım sayfasından takip et</a></p>':'')+(order.contracts?legal.renderPreInfo(order,seller,meta)+legal.renderContract(order,seller,meta):''));
   queueMail({to:order.email,subject:'Siparişin alındı – #'+order.id,text:text,html:html},'sipariş onayı');
@@ -1452,7 +1500,7 @@ app.post('/api/checkout',function(req,res,next){
   if(checkoutInFlight.has(checkoutLockKey))return res.status(409).json({error:'Bu sipariş isteği şu anda işleniyor. Lütfen birkaç saniye bekleyip Hesabım bölümünü kontrol edin.'});
   checkoutInFlight.add(checkoutLockKey);
   res.once('finish',function(){checkoutInFlight.delete(checkoutLockKey);});res.once('close',function(){checkoutInFlight.delete(checkoutLockKey);});
-  const built=buildOrderItems(d,cart);
+  const built=buildOrderItems(d,cart,body.shippingMethod);
   if(built.error)return res.status(built.status).json({error:built.error});
   const items=built.items,subtotal=built.subtotal,shipping=built.shipping,shippingFee=built.shippingFee;
   let total=built.total;
@@ -1465,7 +1513,7 @@ app.post('/api/checkout',function(req,res,next){
   const now=new Date();
   const commonOrder={
     id:orderId,userId:customer.id,customer:recipient,email:customer.email,phone,
-    shippingAddress,items,subtotal,shippingFee,shippingFreeShipping:!!shipping.freeShipping,total,payment,paymentStatus:'Ödeme bekliyor',checkoutRequestId:checkoutRequestId,
+    shippingAddress,items,subtotal,shippingFee,shippingMethodId:built.shippingMethodId,shippingMethodName:built.shippingMethodName,shippingEstimate:shipping.estimate||'',shippingFreeShipping:!!shipping.freeShipping,total,payment,paymentStatus:'Ödeme bekliyor',checkoutRequestId:checkoutRequestId,
     status:'Ödeme bekliyor',createdAt:now.toLocaleString('tr-TR'),createdAtIso:now.toISOString(),
     rejectionReason:'',statusHistory:[{status:'Ödeme bekliyor',paymentStatus:payment==='Havale / EFT'?'Havale/EFT bekleniyor':'Ödeme bekliyor',note:'Sipariş oluşturuldu.',actor:'Sistem',createdAt:now.toISOString()}],
     paymentIntegrationActive:false,stockReserved:true,
@@ -1500,7 +1548,9 @@ app.post('/api/checkout',function(req,res,next){
     if(net.isIP(userIp)===0||userIp==='127.0.0.1'||userIp==='::1') return res.status(400).json({error:'PayTR yerel testte dış IP adresi ister. .env dosyasındaki PAYTR_USER_IP alanına herkese açık IP adresinizi girin veya mağazayı HTTPS test alan adından açın.'});
     const merchantOid='SZY'+String(orderId);
     const paymentAmount=String(Math.round(total*100));
-    const userBasket=Buffer.from(JSON.stringify(items.map(function(item){const variant=[item.size?'Beden: '+item.size:'',item.color?'Renk: '+item.color:''].filter(Boolean).join(' / ');return [String(item.name+(variant?' ('+variant+')':'')).slice(0,100),Number(item.price).toFixed(2),Number(item.qty)];})),'utf8').toString('base64');
+    const basketRows=items.map(function(item){const variant=[item.size?'Beden: '+item.size:'',item.color?'Renk: '+item.color:''].filter(Boolean).join(' / ');return [String(item.name+(variant?' ('+variant+')':'')).slice(0,100),Number(item.price).toFixed(2),Number(item.qty)];});
+    if(Number(shippingFee)>0)basketRows.push([String('Kargo'+(commonOrder.shippingMethodName?' - '+commonOrder.shippingMethodName:'')).slice(0,100),Number(shippingFee).toFixed(2),1]);
+    const userBasket=Buffer.from(JSON.stringify(basketRows),'utf8').toString('base64');
     const currency='TL',noInstallment=paytr.noInstallment,maxInstallment=paytr.maxInstallment,testMode=paytr.testMode;
     const hashSource=paytr.merchantId+userIp+merchantOid+email+paymentAmount+userBasket+noInstallment+maxInstallment+currency+testMode;
     const paytrToken=crypto.createHmac('sha256',paytr.merchantKey).update(hashSource+paytr.merchantSalt,'utf8').digest('base64');
@@ -1604,6 +1654,7 @@ app.post('/api/order/track',(req,res)=>{
     items:(Array.isArray(order.items)?order.items:[]).map(item=>({name:String(item.name||'Ürün'),qty:Number(item.qty||1),size:String(item.size||''),color:String(item.color||'')})),
     trackingNumber:order.trackingNumber?String(order.trackingNumber):'',
     carrier:order.carrier?String(order.carrier):'',
+    trackingUrl:orderTrackingUrl(order),
     rejectionReason:String(order.rejectionReason||''),
     statusHistory:(Array.isArray(order.statusHistory)?order.statusHistory:[]).slice(-30).map(function(h){return {status:String(h.status||''),paymentStatus:String(h.paymentStatus||''),note:String(h.note||''),createdAt:String(h.createdAt||'')};})
   }});
@@ -1889,7 +1940,7 @@ app.get('/api/admin/summary',requireAdmin,(req,res)=>{
   const orderDetailsAllowed=isRoot||canView('orders')||canView('shipping');
   const reportOnly=!orderDetailsAllowed&&canView('reports');
   const orders=(canView('orders')||canView('shipping')||canView('reports'))?allOrders.map(function(o){
-    const shaped={id:o.id,userId:o.userId,customer:o.customer,email:o.email,phone:o.phone,shippingAddress:o.shippingAddress||{},items:o.items||[],total:Number(o.total||0),payment:o.payment,paymentStatus:o.paymentStatus,status:o.status,createdAt:o.createdAt,trackingNumber:o.trackingNumber||'',carrier:o.carrier||'',paymentNote:o.paymentNote||'',rejectionReason:o.rejectionReason||'',statusHistory:Array.isArray(o.statusHistory)?o.statusHistory:[],paymentId:o.paymentId||'',cardAssociation:o.cardAssociation||'',cardFamily:o.cardFamily||'',cardLastFourDigits:o.cardLastFourDigits||'',stockReserved:!!o.stockReserved,stockRestored:!!o.stockRestored,manualRefundRequired:!!o.manualRefundRequired,hasContracts:!!o.contracts,paymentDeadline:o.paymentDeadline||'',subtotal:Number(o.subtotal||0),shippingFee:Number(o.shippingFee||0)};
+    const shaped={id:o.id,userId:o.userId,customer:o.customer,email:o.email,phone:o.phone,shippingAddress:o.shippingAddress||{},items:o.items||[],total:Number(o.total||0),payment:o.payment,paymentStatus:o.paymentStatus,status:o.status,createdAt:o.createdAt,trackingNumber:o.trackingNumber||'',carrier:o.carrier||'',paymentNote:o.paymentNote||'',rejectionReason:o.rejectionReason||'',statusHistory:Array.isArray(o.statusHistory)?o.statusHistory:[],paymentId:o.paymentId||'',cardAssociation:o.cardAssociation||'',cardFamily:o.cardFamily||'',cardLastFourDigits:o.cardLastFourDigits||'',stockReserved:!!o.stockReserved,stockRestored:!!o.stockRestored,manualRefundRequired:!!o.manualRefundRequired,hasContracts:!!o.contracts,paymentDeadline:o.paymentDeadline||'',subtotal:Number(o.subtotal||0),shippingFee:Number(o.shippingFee||0),shippingMethodName:o.shippingMethodName||''};
     if(reportOnly){delete shaped.userId;delete shaped.customer;delete shaped.email;delete shaped.phone;delete shaped.shippingAddress;delete shaped.paymentNote;delete shaped.paymentId;delete shaped.cardAssociation;delete shaped.cardFamily;delete shaped.cardLastFourDigits;}
     return shaped;
   }):[];
@@ -1956,7 +2007,10 @@ app.get('/api/admin/customer/:id', requireAdmin, (req, res) => {
       paymentStatus: String(order.paymentStatus || ''),
       total: Number(order.total || 0),
       carrier: String(order.carrier || ''),
+      shippingMethodName: String(order.shippingMethodName || ''),
+      shippingFee: Number(order.shippingFee || 0),
       trackingNumber: String(order.trackingNumber || ''),
+      trackingUrl: orderTrackingUrl(order),
       shippingAddress: {
         name: String(address.name || order.customer || ''),
         phone: String(address.phone || order.phone || ''),
@@ -2089,8 +2143,24 @@ app.delete('/api/admin/customer/:id', requireAdmin, (req, res) => {
   });
 });
 
-app.get('/api/admin/shipping-settings',requireAdmin,(req,res)=>{const config=getShippingConfig();res.set('Cache-Control','no-store');res.json(config);});
-app.put('/api/admin/shipping-settings',requireAdmin,(req,res)=>{const b=req.body||{},configured=!!b.configured,fee=Number(b.fee),threshold=b.freeThreshold==null||b.freeThreshold===''?null:Number(b.freeThreshold);if(!Number.isFinite(fee)||fee<0||fee>100000)return res.status(400).json({error:'Kargo ücreti 0–100.000 TL arasında olmalıdır.'});if(threshold!==null&&(!Number.isFinite(threshold)||threshold<0||threshold>10000000))return res.status(400).json({error:'Ücretsiz kargo limiti 0–10.000.000 TL arasında olmalıdır.'});const d=db();d.storeSettings=d.storeSettings||{};d.storeSettings.shipping={configured,fee:Math.round(fee*100)/100,freeThreshold:threshold,updatedAt:new Date().toISOString()};save(d);res.json({ok:true,shipping:d.storeSettings.shipping});});
+app.get('/api/admin/shipping-settings',requireAdmin,(req,res)=>{
+  const d=db();const saved=(d.storeSettings&&d.storeSettings.shipping)||null;
+  let methods=saved&&Array.isArray(saved.methods)&&saved.methods.length?sanitizeShippingMethods(saved.methods):[];
+  if(!methods.length&&saved&&saved.configured)methods=[{id:'standart',name:'Standart Kargo',estimate:'',fee:Number(saved.fee)||0,freeThreshold:saved.freeThreshold==null?null:Number(saved.freeThreshold),active:true}];
+  res.set('Cache-Control','no-store');
+  res.json({configured:!!(saved&&saved.configured),methods:methods});
+});
+app.put('/api/admin/shipping-settings',requireAdmin,(req,res)=>{
+  const b=req.body||{},configured=!!b.configured;
+  if(!Array.isArray(b.methods)||!b.methods.length||b.methods.length>8)return res.status(400).json({error:'En az 1, en fazla 8 kargo seçeneği tanımlayın.'});
+  const methods=sanitizeShippingMethods(b.methods);
+  if(methods.length!==b.methods.length)return res.status(400).json({error:'Her kargo seçeneği için ad girin; ücret 0–100.000 TL, ücretsiz kargo limiti 0–10.000.000 TL arasında olmalıdır.'});
+  if(configured&&!methods.some(function(m){return m.active;}))return res.status(400).json({error:'Kargoyu etkinleştirmek için en az bir seçeneği aktif bırakın.'});
+  const first=methods.find(function(m){return m.active;})||methods[0];
+  const d=db();d.storeSettings=d.storeSettings||{};
+  d.storeSettings.shipping={configured,fee:first.fee,freeThreshold:first.freeThreshold,methods:methods,updatedAt:new Date().toISOString()};
+  save(d);res.json({ok:true,shipping:d.storeSettings.shipping});
+});
 app.get('/api/admin/seller-settings',requireAdmin,(req,res)=>{const seller=getSeller(db());res.json({seller:seller,missing:legal.missingSellerFields(seller)});});
 app.put('/api/admin/seller-settings',requireAdmin,(req,res)=>{
   const seller=legal.normalizeSeller(req.body);

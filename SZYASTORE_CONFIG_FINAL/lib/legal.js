@@ -98,7 +98,7 @@ function itemsBlock(o) {
   const shipping = Number(o.shippingFee || 0);
   return '<table class="contract-table contract-items"><thead><tr><th>Ürün</th><th class="num">Adet</th><th class="num">Birim fiyat (KDV dahil)</th><th class="num">Tutar</th></tr></thead><tbody>' + rows + '</tbody><tfoot>' +
     '<tr><td colspan="3">Ürünler toplamı</td><td class="num">' + money(o.subtotal) + '</td></tr>' +
-    '<tr><td colspan="3">Kargo / teslimat bedeli</td><td class="num">' + (shipping === 0 ? 'Ücretsiz' : money(shipping)) + '</td></tr>' +
+    '<tr><td colspan="3">Kargo / teslimat bedeli' + (o.shippingMethodName ? ' (' + esc(o.shippingMethodName) + ')' : '') + '</td><td class="num">' + (shipping === 0 ? 'Ücretsiz' : money(shipping)) + '</td></tr>' +
     '<tr><th colspan="3">Vergiler dahil toplam ödenecek tutar</th><th class="num">' + money(o.total) + '</th></tr>' +
     '</tfoot></table>';
 }

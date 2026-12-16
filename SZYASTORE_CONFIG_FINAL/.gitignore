@@ -1,0 +1,9 @@
+.env
+node_modules/
+data/store.json
+data/sessions.json
+data/session-secret.txt
+public/uploads/*
+!public/uploads/.gitkeep
+*.log
+.env.txt
