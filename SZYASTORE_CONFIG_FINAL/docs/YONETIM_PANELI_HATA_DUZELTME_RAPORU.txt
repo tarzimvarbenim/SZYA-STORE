@@ -1,0 +1,88 @@
+SZYASTORE YONETIM PANELI HATA DUZELTME VE KONTROL RAPORU
+=========================================================
+
+KAYNAK
+------
+Kullanici tarafindan yuklenen dosya: SZYASTORE(3).zip
+Esas alinan tek proje: SZYASTORE/
+
+YAPILAN HATA DUZELTMELERI
+-------------------------
+1. Eksik safeBankDetails() fonksiyonu eklendi.
+   - /api/payment/options
+   - /api/admin/payment-settings GET
+   - /api/admin/payment-settings PUT
+   - Havale/EFT siparis olusturma ve tekrar siparis yaniti
+   Bu noktalar banka hesap verisini guvenli ve izin verilen alanlarla
+   dondugu icin tanimsiz fonksiyon hatasi artik olusmaz.
+   IBAN bosluklari temizlenir; banka adi, hesap sahibi, IBAN, sube ve
+   transfer aciklamasi uzunluk sinirlarina gore temizlenir.
+
+2. Yonetim panelinde kargo ve odeme ayari yuklemesi birbirinden ayrildi.
+   Bir ayar uc noktasi hata verirse diger ayarin yuklenmesi artik
+   kesilmez. Kullaniciya hangi ayarin yuklenemedigi ayri gosterilir.
+
+YONETIM PANELINE EKLENEN
+-----------------------
+3. Yonetici Guvenligi bolumune "Yonetim islem kayitlari" eklendi.
+   - Yalnizca ana yonetici gorebilir.
+   - Son 150 basarili yonetim degisikligini listeler.
+   - Urun, siparis, kategori, kampanya, footer, kargo, odeme ve parola
+     degisiklikleri kayit altina alinir.
+   - Yonetici hesabi olusturma, guncelleme, parola sifirlama ve silme
+     islemleri mevcut ayrintili kayit mekanizmasinda tutulur.
+   - Islem kayitlari hassas form degerlerini, parola veya API anahtarlarini
+     kaydetmez.
+
+4. Islem kayitlari icin ana yoneticiye ozel GET /api/admin/audit-logs
+   API ucu eklendi. Yonetici/manager hesaplari bu uca erisemez.
+
+MEVCUT YONETIM BOLUMleri KORUNDU
+--------------------------------
+- Genel bakis
+- Urun yonetimi
+- Excel/CSV ile toplu urun aktarimi
+- Stok yonetimi
+- Indirim kampanyalari
+- Ana sayfa vitrin secimi
+- Footer menusu ve bilgi sayfalari
+- Kategoriler
+- Siparisler ve odeme teyidi
+- Musteriler
+- Raporlar ve disa aktarim
+- Kargo ve teslimat ayarlari
+- Havale/EFT ve PayTR ayar gorunumu
+- Yonetici guvenligi, personel hesaplari ve izinler
+- Yonetici parola degistirme
+
+DOGRULAMA
+---------
+- ZIP kaynak arsiv butunlugu: basarili
+- Guncel server.js Node.js syntax kontrolu: basarili
+- Admin inline JavaScript syntax kontrolu: basarili
+- Magaza app.js syntax kontrolu: basarili
+- Admin HTML yinelenen ID kontrolu: yinelenen ID yok
+- Admin statik ID secicileri: eksik ID bulunmadi
+- safeBankDetails kullanimlari: tanim mevcut
+- Test kopyasinda yonetici girisi: HTTP 200
+- Test kopyasinda /api/admin/summary: HTTP 200
+- Test kopyasinda kargo ayari okuma: HTTP 200
+- Test kopyasinda odeme ayari okuma: HTTP 200
+- Test kopyasinda /api/payment/options: HTTP 200
+- Test kopyasinda odeme ayari kaydetme (gecerli test IBAN'i): HTTP 200
+- Test kopyasinda yonetim islem kaydi yazma/okuma: HTTP 200
+
+TEST SINIRI
+-----------
+API smoke testleri, ZIP'ten ayri gecici klasore cikarilmis test kopyasi ve
+gecici test yoneticisiyle yapildi. Gercek kullanici verisi bu testte
+degistirilmedi. Windows 7 bilgisayarinda fiziksel tarayici testi ve PayTR
+canli odeme testi yapilmadi.
+
+KORUNAN DOSYALAR
+----------------
+- data/store.json aynen korundu.
+- package.json, package-lock.json ve node_modules korunmustur.
+- Node.js v13.14.0 / npm 6.x icin proje ayarlari degistirilmedi.
+- Ana sayfa, banner, urun kartlari, urun detay tasarimi ve diger
+  storefront dosyalarina dokunulmadi.

@@ -1,0 +1,13 @@
+SZYASTORE - ILETISIM SAYFASI GUNCELLEMESI
+Tarih: 03.12.2026
+
+Yapilanlar:
+- Telefon destegi, KEP/resmi yazisma, YouTube ve pazaryeri magazalari bolumleri iletisim sayfasindan kaldirildi.
+- Magaza e-posta adresi maisonszya@gmail.com olarak eklendi.
+- WhatsApp numarasi 05474501010 olarak eklendi. Numara uluslararasi formata donusturulerek https://wa.me/905474501010 baglantisina yonlendirilir.
+- E-posta karti tiklandiginda varsayilan e-posta uygulamasini mailto baglantisiyla acar.
+- Sosyal medya hesaplari yalnizca yonetimden eklenirse iletisim sayfasinda gorunur.
+- Yonetim > Footer Menusu > Footer sayfa iceriklerini duzenle > Iletisim seceneginde e-posta, WhatsApp ve sosyal medya hesaplari yonetilebilir.
+- Sosyal medya hesabi eklerken platform adi ve HTTPS adresi girilmelidir. Hesaplar ayni bolumden degistirilebilir veya silinebilir.
+
+Mevcut magaza tasarimi, diger bilgi sayfalari, urunler, siparisler, kullanici kayitlari ve odeme kodlari degistirilmemistir.

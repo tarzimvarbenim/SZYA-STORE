@@ -1,0 +1,121 @@
+SZYASTORE ZIP TEMIZLIK VE ICERIK DENETIM RAPORU
+================================================
+
+KAYNAK
+------
+Dosya: SZYASTORE 2.zip
+Kaynak ZIP girdisi: 4,907
+Kaynakta gercek dosya sayisi: 4,212
+Kaynak acilmis toplam dosya boyutu: 107,243,375 bayt
+Yeni temiz ZIP dosya sayisi: 24
+Yeni ZIP acilmis dosya boyutu: 2,983,252 bayt
+Yeni ZIP boyutu: 2,327,906 bayt
+
+TEMIZLIK SONUCU
+---------------
+Kaynak arsivde ayni uygulamanin birden fazla kopyasi bulunuyordu:
+- En ustteki ana SZYASTORE projesi
+- Ic ice duran SZYASTORE klasor kopyasi
+- szyawork gelistirme kopyasi
+- szyafix eski/duzeltilmis kopyasi
+- Bunlarin icinde baska proje ve node_modules kopyalari
+
+Yeni ZIP'te yalnizca bir adet SZYASTORE proje kok dizini birakildi.
+Diger kopyalar ve ic ice klasorler cikartildi.
+
+CIKARILAN / AYIKLANANLAR
+------------------------
+1. node_modules:
+   - Eski bagimlilik klasoru ZIP'te 1.300'den fazla dosya iceriyordu.
+   - Icerisinde MongoDB surucusunun 7.9.1 surumu vardi.
+   - Proje package.json dosyasi Windows 7 icin MongoDB 4.17.2 kullaniyor.
+   - Surum cakismasini ve eski paket tasinmasini onlemek icin node_modules
+     tamamen cikartildi. BASLAT.bat temiz npm kurulumu yapar.
+
+2. package-lock.json:
+   - Kaynak kilit dosyasi lockfileVersion 3 kullaniyordu.
+   - Windows 7 paketi npm 6.14.16 kullandigi icin bu kilit dosyasi uyumsuz.
+   - Kilit dosyasi cikartildi; npm install ilk calistirmada npm 6 uyumlu
+     package-lock.json dosyasini yeniden olusturur.
+
+3. Ic ice ve eski proje kopyalari:
+   - SZYASTORE/SZYASTORE, szyawork ve szyafix kopyalari cikarildi.
+   - Tek kaynak olarak ZIP'in en ustundeki, daha yeni tarihli ana proje
+     dosyalari kullanildi.
+
+4. Eski yedek ve gecici dosyalar:
+   - data-backup-before-mongodb klasoru ve eski store yedekleri cikarildi.
+   - sessions.json ve session-secret.txt cikarildi; sunucu bunlari
+     calisma sirasinda otomatik olusturur.
+   - Kullanilmayan admin-inline-check.js test kopyasi cikarildi.
+
+5. Gereksiz / kullanilmayan gorseller:
+   - Eski kategori ve demo urun JPG dosyalari,
+     eski tasarim referans PNG'leri ve kullanilmayan hero dosyalari cikarildi.
+   - Aktif ana sayfa gorselleri, CSS, JS ve banner dosyalari korundu.
+
+6. Ortam ve gizli ayarlar:
+   - Gercek .env / .env.txt dosyalari pakete alinmadi.
+   - .env.example sablonu korundu; ornek yonetici e-posta alani bosaltildi.
+   - Gercek servis anahtarlari ve oturum anahtari dagitim ZIP'inde yok.
+
+KORUNANLAR
+----------
+- Ana Node.js / Express sunucusu ve Windows 7 baslatma dosyasi
+- package.json (Node.js 12.22.12, npm 6.14.16, MongoDB surucusu 4.17.2)
+- lib/ ve scripts/ yardimci dosyalari
+- Yonetim paneli HTML dosyasi
+- Ana sayfa, CSS ve JavaScript dosyalari
+- Kullanilan hero/banner gorselleri
+- public/uploads klasor yeri
+- data/store.json: mevcut urunler, kategoriler, ayarlar ve magaza verisi
+- Odeme yontemleri kurulum rehberi
+- Footer varsayilan icerik dosyasi (docs/ altinda)
+
+URUN DETAY SAYFASI DUZELTMESI
+------------------------------
+Kaynakta /urun/:id rotasi genel index.html dosyasini aciyordu. Bu dosyada
+ana sayfa hero ve ana sayfa icerigi de vardi. Bu nedenle urun detayina
+girildiginde ana sayfa bloklarinin gorunmesi riski olusuyordu.
+
+Yeni pakette:
+- public/product.html adinda ayri urun sayfasi kabugu olusturuldu.
+- Ana sayfa hero ve main#homeMain bloklari bu dosyadan fiziksel olarak
+  cikartildi.
+- server.js /urun/:id ve /product/:id adreslerini product.html dosyasina
+  yonlendiriyor.
+- Ana sayfa icerigi public/index.html icinde kaldi.
+
+DOGRULAMA
+---------
+- ZIP arsiv butunlugu: basarili
+- server.js Node.js syntax kontrolu: basarili
+- public/assets/app.js syntax kontrolu: basarili
+- lib/mongodb.js syntax kontrolu: basarili
+- lib/mongo-env.js syntax kontrolu: basarili
+- scripts/test-mongodb.js syntax kontrolu: basarili
+- HTML/CSS yerel asset referans kontrolu: eksik dosya bulunmadi
+- product.html kontrolu: ana sayfa hero ve homeMain yok; productDetailPage var
+- Gercek Windows 7 bilgisayarinda tarayici/odeme testi: yapilmadi
+
+ONEMLI
+------
+Bu ZIP temiz proje dagitimidir. node_modules dahil degildir; ilk BASLAT.bat
+calistirmasinda internet baglantisi gerekir.
+Mevcut data/store.json korunmustur. Kullanicinin yerel .env ayarlari,
+gercek servis anahtarlari ve oturum anahtari guvenlik nedeniyle pakete
+eklenmemistir.
+Windows 7 / Node.js 12 yalnizca yerel test icin kullanilmalidir; canli
+magaza ve gercek odeme icin desteklenen yeni bir sunucu ortami gerekir.
+
+
+02.12.2026 EK GUNCELLEME - Node.js 13.14.0
+-------------------------------------------
+Kullanici bilgisayarinda Node.js v13.14.0 kurulu oldugu ekran goruntusuyle
+tespit edildi. BASLAT.bat artik v13.14.0 / npm 6.x surumlerini kabul eder.
+Node.js resmi arsivine gore v13.14.0 npm v6.14.4 ile gelir.
+Node.js v12.22.12 / npm 6.x de alternatif olarak kabul edilir.
+package.json engines alani Node 12.22.12 ile 14 oncesi araligina genisletildi.
+MongoDB surucusu 4.17.2 olarak kaldi. MongoDB dokumani 4.x driver icin
+Node.js 12.9 ve uzerini belirtir; 13.x ayrica test tablosunda listelenmedigi
+icin gercek Windows 7 bilgisayarinda baglanti testi hala gereklidir.

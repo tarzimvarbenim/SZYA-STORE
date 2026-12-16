@@ -1,0 +1,23 @@
+{
+  "name": "szyastore",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SZYASTORE yerel Node.js + Express magazasi",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:mongodb": "node scripts/test-mongodb.js",
+    "test:security": "node scripts/test-security.js",
+    "backup:local": "node scripts/backup-local.js",
+    "audit:security": "npm audit --omit=dev"
+  },
+  "dependencies": {
+    "express": "4.22.3",
+    "express-session": "1.19.0",
+    "mongodb": "7.10.0"
+  },
+  "engines": {
+    "node": ">=20.19.0",
+    "npm": ">=10"
+  }
+}

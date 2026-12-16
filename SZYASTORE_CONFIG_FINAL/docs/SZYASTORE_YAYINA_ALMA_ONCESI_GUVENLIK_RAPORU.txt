@@ -1,0 +1,141 @@
+SZYASTORE - YAYINA ALMA ONCESI GUVENLIK GELISTIRMELERI
+=======================================================
+
+TARIH: 02.12.2026
+KAYNAK: Kullanici tarafindan saglanan SZYASTORE(3).zip ve onceki hata
+duzeltme ZIP surumu.
+
+A. YONETICI HESAPLARI
+---------------------
+Mevcut yonetici ekraninda zaten bulunan yonetici yasam dongusu gorunur
+hale getirildi ve tum islemler test edildi:
+
+- Yeni yonetici ekleme
+- Yonetici adi ve e-posta adresini duzenleme
+- Bolum bazinda goruntuleme/duzenleme izinlerini degistirme
+- Hesabi aktif/pasif yapma
+- Gecici sifreyi sifirlama
+- Yonetici hesabini kalici silme
+- Yonetici kendi sifresini degistirme
+- Sifre sifirlandiginda ilk giriste sifre degistirmeyi zorunlu tutma
+- Bilgi/izin/aktiflik degisikligi veya sifre sifirlamasinda eski oturumlari kapatma
+
+Yonetici hesabinin acilmis kartinda bu islemlerin nerede oldugu aciklandi.
+Hesap silme ve sifre sifirlama islemlerinde onay penceresi korunmustur.
+
+B. YONETICI OTURUM GUVENLIGI
+----------------------------
+- Giriste session ID yenilenir (session fixation korumasi).
+- Yonetici oturumu 30 dakika etkisizlikten sonra sona erer.
+- Giristen itibaren en fazla 12 saatlik mutlak yonetici oturum omru vardir.
+- Her yonetim API isteginde hesap kaydi veritabanindan/aktif JSON deposundan
+  yeniden dogrulanir; pasif/silinmis hesap veya eski izinli oturum kullanilamaz.
+- Sifre degisiminden sonra yeni oturum ID ve yeni 12 saatlik sure olusturulur.
+- Canli ortamdaki cookie adi __Host-szyastore.sid olacak sekilde ayarlandi.
+  Bu cookie Secure, HttpOnly, SameSite=Lax ve Path=/ kosullariyla kullanilir.
+- Yerel Windows testinde connect.sid adi korunur; production guvenlik kontrolu
+  COOKIE_SECURE=true olmadan baslamayi reddeder.
+
+C. HTTP / TARAYICI GUVENLIGI
+----------------------------
+- X-Content-Type-Options: nosniff
+- Referrer-Policy: strict-origin-when-cross-origin
+- X-Frame-Options: DENY
+- Content-Security-Policy eklendi.
+- CSP: default-src self, object-src none, base-uri self, frame-ancestors none.
+- JavaScript inline bloklari ayri admin.js / site-bootstrap.js dosyalarina
+  cikarildi; script-src inline calistirmayi ve eval'i kabul etmez.
+- PayTR iframe ve gerekli PayTR betigi icin yalnizca PayTR kaynagi allowlist'e
+  eklendi.
+- X-Download-Options, Origin-Agent-Cluster ve mevcut Permissions-Policy
+  guvenlik basliklari eklendi.
+- API yanitlari no-store olarak isaretlenir.
+
+D. CSRF / KAYNAK DOGRULAMA
+--------------------------
+- Cross-site Fetch Metadata istekleri reddedilir.
+- Origin veya Referer kaynagi hedef origin ile karsilastirilir.
+- Origin: null acikca reddedilir.
+- Production ortaminda Origin/Referer yoksa state-changing API istegi reddedilir.
+- PayTR server-to-server callback dogrulamasi ayri tutulur.
+
+E. ISTEK SINIRLAMA VE DENETIM
+-----------------------------
+- Tum yonetim yazma isteklerine ek genel hiz siniri eklendi:
+  IP basina 15 dakikada en fazla 180 yazma istegi.
+- Urun gorseli yukleme: IP basina saatte en fazla 40 istek.
+- Var olan giris, sifre sifirlama, siparis, toplu aktarim ve yonetici
+  ekleme/guncelleme/silme sinirlari korundu.
+- Basarili yonetici giris/cikis olaylari ve mevcut yonetim degisiklikleri
+  denetim kaydina eklenir.
+- Denetim kayitlari parola, oturum belirteci, PayTR anahtari veya formdaki
+  gizli degerleri kaydetmez.
+- Denetim kayitlari sadece ana yonetici tarafindan gorulebilir.
+
+F. ZIP / GIZLI DOSYA TEMIZLIGI
+------------------------------
+- data/sessions.json ZIP'ten cikarildi.
+- data/session-secret.txt ZIP'ten cikarildi.
+- Yeni kurulumda ilk acilista bos session deposu ve yeni rastgele session
+  secret olusturulur. Onceki tarayici oturumlari gecersiz olur.
+- .env, .env.txt ve gercek API anahtarlari pakete eklenmedi.
+- data/store.json ve mevcut magaza katalog/verileri korundu.
+- Gercek musteri kayitlari/iletisim bilgileri mevcut magaza verisinde
+  bulunabileceginden, ZIP'i guvenli kanaldan saklayin ve paylasmayin.
+
+G. GERCEK TESTLER
+-----------------
+Ayri gecici QA kopyasinda:
+- Ana yonetici girisi: HTTP 200
+- Yonetici ekleme: HTTP 201
+- Yonetici listeleme: HTTP 200
+- Yonetici adi/e-posta/yetki guncelleme: HTTP 200
+- Eski yonetici oturumunun iptali: HTTP 401
+- Yonetici girisi ve kendi sifresini degistirme: HTTP 200
+- Ana yoneticinin gecici sifre sifirlamasi: HTTP 200
+- Gecici sifreyle ilk giris ve sifre degistirme zorunlulugu: dogru
+- Yetkisiz odeme ayari erisimi: HTTP 403
+- Yonetici denetim kaydi erisimi: HTTP 403
+- Yonetici silme: HTTP 200
+- Silinen yoneticinin eski oturumu: HTTP 401
+- Origin: null istegi: HTTP 403
+- Admin CSP header ve admin HTML statik servis testi: basarili
+- server.js, admin.js ve app.js JavaScript syntax: basarili
+- ZIP CRC / butunluk testi: basarili
+
+H. CANLIYA ALMA ENGELLERI - MUTLAKA TAMAMLANMALI
+------------------------------------------------
+Bu paket canli magaza icin onayli DEGILDIR. Mevcut uygulama JSON dosyasini
+ana magazanin veri deposu ve JSON dosyasini session deposu olarak kullanir.
+server.js, NODE_ENV=production durumunda bu nedenle uygulamanin baslamasini
+bilerek engeller. Bu koruma kaldirilmamistir.
+
+Canliya cikmadan once zorunlu:
+1. Windows 7 / Node.js 13.14.0 gelistirme ortamindan desteklenen guncel bir
+   sunucu isletim sistemine gecin.
+2. Node.js 24/26 gibi halen desteklenen LTS ana surumune gecin ve paket
+   bagimliliklari bu surumde test edilip guncellensin.
+3. Magaza verilerini gercek MongoDB Atlas veri deposuna tasiyin. Mevcut
+   mongodb baglantisi tek basina magazanin JSON kullanimini degistirmez.
+4. JSON oturum deposunu kalici ve paylasimli, uretim icin tasarlanmis bir
+   session store ile degistirin.
+5. Herkese acik HTTPS alan adi, TLS sertifikasi, COOKIE_SECURE=true,
+   PUBLIC_BASE_URL=https://... ve uzun rastgele SESSION_SECRET ayarlayin.
+6. PayTR Sandbox callback/return dogrulamasi ve gercek siparis tutari
+   mutabakati test edilmeden canli kart tahsilatina gecmeyin.
+7. Ana yonetici ve tum magaza yoneticileri icin MFA/TOTP ekleyin. Bu ZIP'te
+   TOTP tabanli ikinci faktor henuz uygulanmamistir.
+8. Gorsel yuklemelerinde sunucu tarafli gorsel decode/yeniden kodlama,
+   boyut/piksel siniri ve uygun gorsel isleme kutuphanesi ekleyin.
+   Su an JPG/PNG/WEBP allowlist, signature kontrolu, rastgele ad ve 4 MB
+   siniri vardir; tam decode/re-encode yapilmaz.
+9. Uretim yedekleme, geri yukleme testi, log izleme, WAF/firewall, MongoDB
+   en az yetkili kullanici ve IP allowlist ayarlarini tamamlayin.
+10. Deployment oncesi OWASP ASVS 5.0.0 tabanli bagimsiz guvenlik testi yapin.
+
+ONEMLI
+------
+Kod sertlestirmesi tamamlandi; fakat Windows 7 ve Node.js 13.14.0 EOL'dir.
+Bu kombinasyon guvenlik yamasi alamaz. Canli satis icin kullanmayin.
+Uygulamanin production blokaji guvenlik amaciyla bilerek duruyor; bu blokaji
+kaldirmak yerine yukaridaki veri deposu/oturum/runtime gecisi tamamlanmalidir.

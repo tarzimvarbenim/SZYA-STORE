@@ -1,0 +1,4 @@
+Bu paket canlı yayın paketi değildir. Üretim engeli korunmuştur.
+Yüklenen ZIP mongodb 4.17.2 içeriyor; bilgisayarda yapılan 7.10.0 güncellemesi ZIP'e yansımamış. Eski paket dosyalarını çalışan kurulumun üzerine yazmayın.
+Bu nedenle dağıtım yalnızca iki scriptlik yama olarak yapılır. MongoDB yedeği alınmadan veri mimarisi değiştirilmemelidir.
+Yedek aracı sadece szyastore_mongo_test veritabanını okur, mevcut dosyanın üzerine yazmaz. Sunucu ve diğer yazıcılar kapalı olmalıdır. Görseller ayrıca yedeklenmelidir. Oturumlar ve ENV yedeğe dahil değildir.

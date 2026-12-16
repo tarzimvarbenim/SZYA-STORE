@@ -1,0 +1,55 @@
+SZYASTORE - CANLIYA ALMA GUVENLIK KONTROL LISTESI
+===================================================
+
+Bu paket yonetim paneli ve uygulama seviyesinde ek guvenlik katmanlari icerir.
+Ancak bu belge bir penetrasyon testi sertifikasi veya canliya alma onayi degildir.
+
+YONETIM PANELI
+--------------
+Ana yonetici > Yonetici Guvenligi > Yonetici hesaplari:
+1. "Yeni yonetici ekle" ile ad, e-posta, gecici sifre ve izinleri belirleyin.
+2. "Mevcut yoneticiler" listesindeki yonetici satirina tiklayip acin.
+3. Ad soyad/e-posta, aktif/pasif durum ve bolum izinlerini duzenleyin.
+4. "Yeni gecici sifre" alanindan sifreyi sifirlayin.
+5. "Yonetici hesabi kaldir" ile hesabi silin. Islem onay ister.
+6. Sifre sifirlanan yonetici ilk giriste sifresini degistirmelidir.
+7. Bilgi/yetki/aktiflik degisikliginde ve parola sifirlamasinda eski oturumlar
+   kapatilir.
+
+GUVENLIK KORUMALARI
+-------------------
+- 30 dakika yonetici hareketsizligi sonrasi oturum sona erer.
+- 12 saat mutlak yonetici oturum siniri vardir.
+- Yonetim API erisiminde hesap ve yetki her istekte tekrar dogrulanir.
+- CSP, nosniff, frame engelleme, Referrer-Policy ve CSRF kaynak kontrolu vardir.
+- Yonetim yazma islemlerinde genel hiz siniri ve ilgili endpoint sinirlari vardir.
+- Session cookie production'da __Host- prefix, Secure, HttpOnly, SameSite=Lax.
+- Aktif oturum dosyasi ve oturum sirri dagitilan ZIP'e dahil edilmemistir.
+
+WINDOWS 7 YEREL TEST
+--------------------
+- Node.js v13.14.0 ile yalnizca yerel test amacli kullanin.
+- Yeni ZIP'i bos klasore cikarin.
+- Gercek eski .env dosyanizi guvenli sekilde aktarabilirsiniz; ZIP'e eklemeyin.
+- data/store.json mevcut katalog/veri kaydini tasir.
+- data/session-secret.txt ve data/sessions.json ilk calismada yeniden olusturulur.
+- Ilk yonetici girisinden sonra yonetici parolasini degistirin.
+
+CANLI ORTAM
+-----------
+Bu surum NODE_ENV=production ile baslamayi bilerek reddeder. JSON dosya tabanli
+magaza verisi ve oturum deposu tek sunuculu yerel test icindir. MongoDB baglantisi
+kurulsa bile server.js mevcut veri/oturum akisini JSON'dan otomatik tasimaz.
+
+Canliya gecmeden once:
+- Desteklenen sunucu OS + Node.js LTS kullanin. Windows 7 / Node 13.14.0 EOL.
+- Magaza verisini MongoDB Atlas'a tasiyin ve JSON kaliciligini kaldirin.
+- JSON session store yerine production session store kullanin.
+- HTTPS / PUBLIC_BASE_URL / COOKIE_SECURE / SESSION_SECRET ayarlarini tamamlayin.
+- PayTR callback ve siparis mutabakatini Sandbox'ta, sonra kontrollu canli testte
+  dogrulayin.
+- Yonetici TOTP/MFA ekleyin; mevcut ZIP'te MFA henuz yoktur.
+- Upload icin image decode/re-encode ve piksel limitleri ekleyin.
+- Yedekleme/geri yukleme, izleme, firewall/WAF ve bagimsiz OWASP ASVS denetimi yapin.
+
+Gizli oturum bilgileri dagitilan pakette yoktur. ZIP'i guvenli saklayin.
