@@ -23,13 +23,19 @@ async function connectMongo() {
   if (!/^[A-Za-z0-9_-]{1,63}$/.test(databaseName)) throw new Error('MONGODB_DB_NAME geçersiz.');
   if (client && database) return database;
 
+  const allowInsecureTls = String(process.env.MONGODB_TLS_INSECURE || '').trim() === '1' ||
+    String(process.env.MONGODB_TLS_INSECURE || '').trim().toLowerCase() === 'true';
+
   client = new MongoClient(uri, {
     appName: 'SZYASTORE',
     serverSelectionTimeoutMS: 12000,
     connectTimeoutMS: 12000,
     maxPoolSize: 5,
-    retryWrites: true
+    retryWrites: true,
+    tls: true,
+    ...(allowInsecureTls ? { tlsAllowInvalidCertificates: true } : {})
   });
+
   try {
     await client.connect();
     database = client.db(databaseName);
