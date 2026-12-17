@@ -912,6 +912,56 @@ function renderDrawerDynamic() {
   }).join('');
 }
 
+// ===== Üst menü: paneldeki kategorilerden otomatik oluşturulur =====
+function renderMainNav() {
+  const nav = document.querySelector('nav.nav');
+  if (!nav) return;
+  const products = store.products || [];
+  const cats = (store.categories || []).filter(c => c && c.active !== false && c.name).map(c => {
+    const key = normalize(c.name);
+    return { name: String(c.name), slug: key.replace(/ /g, '-'), count: products.filter(p => normalize(p.category || '') === key).length };
+  }).filter(c => c.slug && c.count > 0);
+  if (!cats.length) return; // veri gelmediyse sayfadaki hazır menü korunur
+  const path = decodeURIComponent(location.pathname).replace(/\/$/, '').toLowerCase();
+  const link = (href, label, cls, extra) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + href + '"' + (path === href.toLowerCase() ? ' aria-current="page"' : '') + '>' + label + (extra || '') + '</a>';
+  const tier = i => i < 3 ? 't0' : (i < 5 ? 't1' : 't2');
+  const catHref = c => '/kategori/' + encodeURIComponent(c.slug);
+  const inline = cats.map((c, i) => link(catHref(c), esc(c.name), 'nav-cat ' + tier(i))).join('');
+  const rest = cats.slice(3);
+  const more = rest.length
+    ? '<div class="nav-more ' + (cats.length > 5 ? 'has-t2' : 'only-t1') + '"><button type="button" class="nav-more-btn" aria-haspopup="true" aria-expanded="false">Daha Fazla <i aria-hidden="true">▾</i></button><div class="nav-more-menu">' +
+      rest.map((c, i) => link(catHref(c), esc(c.name), tier(i + 3))).join('') +
+      '<a class="nav-more-all" href="/kategori/tum-urunler">Tüm ürünleri gör →</a></div></div>'
+    : '';
+  nav.querySelectorAll(':scope > a:not(.nav-home), :scope > .nav-more').forEach(el => el.remove());
+  nav.insertAdjacentHTML('beforeend',
+    link('/kategori/tum-urunler', 'Tüm Ürünler') +
+    link('/kategori/yeni-sezon', 'Yeni Sezon ', '', '<em>Yeni</em>') +
+    inline + more +
+    link('/siparis-takibi', 'Kargo Takip', 'pink'));
+  // Yan menüdeki (çekmece) kategori listesi de aynı kaynaktan
+  const drawerLinks = document.querySelector('#categoryDrawer .drawer-links');
+  if (drawerLinks) drawerLinks.innerHTML = cats.map(c => '<a href="' + catHref(c) + '"><span>' + esc(c.name) + '</span><b>›</b></a>').join('');
+  const drawerExtra = $('#drawerDynamic');
+  if (drawerExtra) drawerExtra.innerHTML = '';
+}
+document.addEventListener('click', event => {
+  const toggle = event.target.closest('.nav-more-btn');
+  document.querySelectorAll('.nav-more.open').forEach(box => {
+    if (!toggle || !box.contains(toggle)) { box.classList.remove('open'); const b = box.querySelector('.nav-more-btn'); if (b) b.setAttribute('aria-expanded', 'false'); }
+  });
+  if (toggle) {
+    const box = toggle.closest('.nav-more');
+    const open = !box.classList.contains('open');
+    box.classList.toggle('open', open);
+    toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  document.querySelectorAll('.nav-more.open').forEach(box => { box.classList.remove('open'); const b = box.querySelector('.nav-more-btn'); if (b) b.setAttribute('aria-expanded', 'false'); });
+});
+
 function openDrawer(visible) {
   const drawer = $('#categoryDrawer');
   const scrim = $('#drawerScrim');
@@ -950,7 +1000,7 @@ function renderFooterSocial(footer){
   const igAnchor=bar.querySelector('a[href*="instagram.com"]');if(igAnchor&&igLink)igAnchor.href=igLink;
   let a=bar.querySelector('[data-social="whatsapp"]');
   if(/^[1-9]\d{6,14}$/.test(wa)){
-    if(!a){a=document.createElement('a');a.setAttribute('data-social','whatsapp');a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','WhatsApp');a.title='WhatsApp';a.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.7 7.4L3 20.5l1.4-4.7A8.5 8.5 0 1 1 20.5 11.7Z"/><path d="M8 7.5c-2 2 2 8 6 8.5l2-2-3-1.5-1 1c-2-1-3-2-3.5-4l1-1L8 7.5Z"/></svg>';bar.appendChild(a);}
+    if(!a){a=document.createElement('a');a.setAttribute('data-social','whatsapp');a.className='social-whatsapp';a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-label','WhatsApp');a.title='WhatsApp';a.innerHTML='<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M13.601 2.326A7.85 7.85 0 0 0 7.994 0C3.627 0 .068 3.558.064 7.926c0 1.399.366 2.76 1.057 3.965L0 16l4.204-1.102a7.9 7.9 0 0 0 3.79.965h.004c4.368 0 7.926-3.558 7.93-7.93A7.9 7.9 0 0 0 13.6 2.326zM7.994 14.521a6.6 6.6 0 0 1-3.356-.92l-.24-.144-2.494.654.666-2.433-.156-.251a6.56 6.56 0 0 1-1.007-3.505c0-3.626 2.957-6.584 6.591-6.584a6.56 6.56 0 0 1 4.66 1.931 6.56 6.56 0 0 1 1.928 4.66c-.004 3.639-2.961 6.592-6.592 6.592m3.615-4.934c-.197-.099-1.17-.578-1.353-.646-.182-.065-.315-.099-.445.099-.133.197-.513.646-.627.775-.114.133-.232.148-.43.05-.197-.1-.836-.308-1.592-.985-.59-.525-.985-1.175-1.103-1.372-.114-.198-.011-.304.088-.403.087-.088.197-.232.296-.346.1-.114.133-.198.198-.33.065-.134.034-.248-.015-.347-.05-.099-.445-1.076-.612-1.47-.16-.389-.323-.335-.445-.34-.114-.007-.247-.007-.38-.007a.73.73 0 0 0-.529.247c-.182.198-.691.677-.691 1.654s.71 1.916.81 2.049c.098.133 1.394 2.132 3.383 2.992.47.205.84.326 1.129.418.475.152.904.129 1.246.08.38-.058 1.171-.48 1.338-.943.164-.464.164-.86.114-.943-.049-.084-.182-.133-.38-.232"/></svg><span>WhatsApp</span>';bar.appendChild(a);}
     a.href='https://wa.me/'+wa;
   }else if(a)a.remove();
 }
@@ -1299,6 +1349,7 @@ async function load() {
   renderHomeCategories();
   applyEditorialPhotos();
   renderDrawerDynamic();
+  renderMainNav();
   renderRoute();
 }
 

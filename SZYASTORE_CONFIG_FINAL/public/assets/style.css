@@ -5554,3 +5554,60 @@ body.product-lightbox-open{overflow:hidden}
 .track-link{margin-left:4px;color:#a8265f;font-weight:700;text-decoration:underline}
 .shipping-method-row .sm-track-wrap{grid-column:1/-1}
 .shipping-method-row .sm-track-wrap small{display:block;margin-top:4px;color:#8a7781;font-size:11px;line-height:1.4}
+
+/* ===== Footer: belirgin sosyal medya butonları ===== */
+.footer-follow{margin-top:22px}
+.footer-follow-title{margin:0 0 11px;font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase;color:#f3a5c7}
+.site-footer .footer-bottom-social.footer-social-prominent{display:flex;flex-wrap:wrap;gap:10px;justify-self:auto}
+.site-footer .footer-social-prominent a{display:inline-flex;align-items:center;justify-content:center;gap:9px;width:auto;height:46px;padding:0 20px 0 15px;border:0;border-radius:999px;color:#fff;font-size:13px;font-weight:800;letter-spacing:.2px;text-decoration:none;box-shadow:0 6px 16px rgba(0,0,0,.3);transition:transform .18s,box-shadow .18s,filter .18s}
+.site-footer .footer-social-prominent a:hover,.site-footer .footer-social-prominent a:focus-visible{transform:translateY(-2px);box-shadow:0 11px 24px rgba(0,0,0,.38);filter:brightness(1.07);color:#fff;border:0}
+.site-footer .footer-social-prominent a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+.site-footer .footer-social-prominent svg{width:22px;height:22px;flex:none;color:#fff}
+.site-footer .footer-social-prominent a.social-instagram,.site-footer .footer-social-prominent a.social-instagram:hover{background:linear-gradient(45deg,#f09433 0%,#e6683c 25%,#dc2743 50%,#cc2366 75%,#bc1888 100%)}
+.site-footer .footer-social-prominent a.social-tiktok,.site-footer .footer-social-prominent a.social-tiktok:hover{background:#0d0d0d;box-shadow:0 6px 16px rgba(0,0,0,.3),inset 0 0 0 1px rgba(255,255,255,.22)}
+.site-footer .footer-social-prominent a.social-tiktok svg{filter:drop-shadow(1.4px 1.4px 0 #fe2c55) drop-shadow(-1.4px -1.4px 0 #25f4ee)}
+.site-footer .footer-social-prominent a.social-whatsapp,.site-footer .footer-social-prominent a.social-whatsapp:hover{background:linear-gradient(135deg,#25d366,#128c7e)}
+.footer-bottom{grid-template-columns:1fr auto}
+@media(max-width:820px){
+  .footer-follow{text-align:center}
+  .site-footer .footer-bottom-social.footer-social-prominent{justify-content:center}
+  .footer-bottom{grid-template-columns:1fr}
+}
+
+/* ===== Üst menü: dinamik kategoriler, "Daha Fazla" ve aktif sayfa ===== */
+.nav>a:after{content:"";position:absolute;left:0;right:0;bottom:9px;height:2px;border-radius:2px;background:#df3478;transform:scaleX(0);transform-origin:center;transition:transform .2s}
+.nav>a:hover:after,.nav>a[aria-current="page"]:after{transform:scaleX(1)}
+.nav>a[aria-current="page"]{color:#df3478;font-weight:800}
+.nav>a.nav-home:after{display:none}
+.nav .nav-more{position:relative}
+.nav .nav-more-btn{display:inline-flex;align-items:center;gap:5px;padding:17px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;cursor:pointer;white-space:nowrap;transition:color .18s}
+.nav .nav-more-btn:hover,.nav .nav-more.open .nav-more-btn{color:#df3478}
+.nav .nav-more-btn i{font-style:normal;font-size:9px;transition:transform .18s}
+.nav .nav-more.open .nav-more-btn i{transform:rotate(180deg)}
+.nav .nav-more-menu{display:none;position:absolute;top:calc(100% - 6px);left:50%;transform:translateX(-50%);min-width:230px;padding:8px;background:#fff;border:1px solid #f1e6eb;border-radius:14px;box-shadow:0 18px 40px rgba(63,36,49,.16);z-index:60}
+.nav .nav-more:hover .nav-more-menu,.nav .nav-more.open .nav-more-menu{display:block}
+.nav .nav-more-menu a{display:block;padding:11px 14px;border-radius:9px;white-space:nowrap;font-size:12px}
+.nav .nav-more-menu a:hover{background:#fff3f8}
+.nav .nav-more-menu a[aria-current="page"]{background:#fff3f8;color:#df3478;font-weight:800}
+.nav .nav-more-menu .nav-more-all{margin-top:5px;border-top:1px solid #f4e9ee;border-radius:0 0 9px 9px;font-weight:800;color:#c82f70}
+.nav .nav-cat.t1,.nav .nav-cat.t2{display:none}
+.nav .nav-more-menu a.t1{display:block}
+@media(min-width:1101px){
+  .nav .nav-cat.t1{display:block}
+  .nav .nav-more-menu a.t1{display:none}
+  .nav .nav-more.only-t1{display:none}
+}
+@media(max-width:760px){
+  .nav .nav-cat{display:block!important}
+  .nav .nav-more{display:none!important}
+}
+/* Tablet: menü kaydırılmaz, kalan kategoriler "Daha Fazla" içinde açılır */
+@media(min-width:761px) and (max-width:1050px){
+  .nav{overflow:visible;justify-content:center;gap:16px;padding:0 10px}
+}
+@media(min-width:761px) and (max-width:900px){
+  .nav .nav-home{display:none}
+}
+@media(min-width:821px){
+  .footer-bottom .footer-copy{justify-self:start;text-align:left}
+}
