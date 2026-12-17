@@ -920,7 +920,7 @@ function renderMainNav() {
   const cats = (store.categories || []).filter(c => c && c.active !== false && c.name).map(c => {
     const key = normalize(c.name);
     return { name: String(c.name), slug: key.replace(/ /g, '-'), count: products.filter(p => normalize(p.category || '') === key).length };
-  }).filter(c => c.slug && c.count > 0);
+  }).filter(c => c.slug);
   if (!cats.length) return; // veri gelmediyse sayfadaki hazır menü korunur
   const path = decodeURIComponent(location.pathname).replace(/\/$/, '').toLowerCase();
   const link = (href, label, cls, extra) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + href + '"' + (path === href.toLowerCase() ? ' aria-current="page"' : '') + '>' + label + (extra || '') + '</a>';
