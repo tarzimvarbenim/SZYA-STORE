@@ -312,6 +312,7 @@ function renderProducts(){
       '<div class="control"><label>Bedenler (virgülle)</label><input class="p-sizes" maxlength="500" value="'+esc(sizes.join(', '))+'" placeholder="XS, S, M, L, XL"></div>'+
       '<div class="control"><label>Renkler (virgülle)</label><input class="p-colors" maxlength="500" value="'+esc(colors.join(', '))+'" placeholder="Siyah, Pembe, Beyaz"></div>'+
       '<div class="control wide"><label>Fotoğraf adresleri (her satıra bir adres, en fazla 4)</label><textarea class="p-images" maxlength="4000">'+esc((Array.isArray(p.images)&&p.images.length?p.images:[p.image||'']).filter(Boolean).join('\n'))+'</textarea><input class="p-image" type="hidden" value="'+esc(p.image||'')+'"><label class="upload-inline">Fotoğraf ekle <input class="p-image-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><div class="p-image-gallery admin-image-gallery">'+(Array.isArray(p.images)?p.images:[]).map((src,i)=>'<div class="admin-image-thumb"><img src="'+esc(src)+'"><button type="button" data-remove-product-image="'+i+'" aria-label="Fotoğrafı kaldır">×</button></div>').join('')+'</div></div>'+
+      '<div class="control wide"><button type="button" class="btn btn-soft btn-small suggest-text">✨ Başlık ve açıklama öner</button></div>'+
       '<div class="control wide"><label>Kısa açıklama</label><textarea class="p-description" maxlength="3000">'+esc(p.description||'')+'</textarea></div>'+
       '<div class="control"><label>Ürün kodu (SKU)</label><input class="p-sku" maxlength="80" value="'+esc(p.sku||'')+'" placeholder="Benzersiz ürün kodu"></div>'+
       '<div class="control"><label>Marka</label><input class="p-brand" maxlength="100" value="'+esc(p.brand||'')+'"></div>'+
@@ -505,7 +506,7 @@ async function refresh(){
   const auditPanel=$('#adminAuditPanel');
   if(auditPanel)auditPanel.hidden=!rootAdmin;
   if($('#managerCreatePermissionGrid'))$('#managerCreatePermissionGrid').innerHTML=managerPermissionControls([]);
-  renderReadiness();renderOverview();renderProducts();renderCategories();renderOrders();renderCustomers();renderStock();renderReports();renderCampaign();renderFooterLinks();renderMerchandising();renderDiscountProducts();loadFooterPageEditor();
+  renderReadiness();renderOverview();renderStockAlert();renderProducts();renderCategories();renderOrders();renderCustomers();renderStock();renderReports();renderCampaign();renderFooterLinks();renderMerchandising();renderDiscountProducts();loadFooterPageEditor();
   if(rootAdmin&&!window._adminMustChangePassword){await loadManagers();await loadAdminAuditLogs();}
   if(!window._adminMustChangePassword){
     if(adminSectionAllowed('shipping')){
@@ -736,6 +737,7 @@ $('#productList').addEventListener('input',e=>{const card=e.target.closest('[dat
 $('#productList').addEventListener('click',async e=>{
   const card=e.target.closest('[data-product]');if(!card)return;const id=card.dataset.product;
   const removeImage=e.target.closest('[data-remove-product-image]');if(removeImage){const area=card.querySelector('.p-images'),items=area.value.split('\n').map(x=>x.trim()).filter(Boolean);items.splice(Number(removeImage.dataset.removeProductImage),1);area.value=items.join('\n');card.querySelector('.p-image').value=items[0]||'';card.querySelector('.p-image-gallery').innerHTML=items.map((src,i)=>'<div class="admin-image-thumb"><img src="'+esc(src)+'"><button type="button" data-remove-product-image="'+i+'">×</button></div>').join('');return;}
+  const sug=e.target.closest('.suggest-text');if(sug){applySuggestionCard(card);return;}
   const dup=e.target.closest('.duplicate-product');
   if(dup){dup.disabled=true;try{const payload=collectProductPayload(card,false);payload.name=(payload.name+' (Kopya)').slice(0,120);payload.sku='';payload.active=false;payload.featured=false;payload.bestSeller=false;payload.newArrival=false;await api('/api/admin/product',{method:'POST',body:JSON.stringify(payload)});await refresh();showSection('products');message('#globalMessage','Ürün kopyalandı. Kopya "Pasif" (taslak) olarak eklendi; düzenleyip mağazada aktif yapabilirsiniz.','success');}catch(err){message(card.querySelector('.product-message'),err.message,'error');}finally{dup.disabled=false;}return;}
   const del=e.target.closest('.delete-product');
@@ -966,6 +968,165 @@ $('#openFooterPagePreview').addEventListener('click',()=>{const slug=$('#footerP
 $('#copyBankIban').addEventListener('click',()=>{const value=$('#bankIban').value.trim();if(!value){message('#bankSettingsStatus','Kopyalanacak IBAN bulunmuyor.','error');return;}const field=document.createElement('textarea');field.value=value;document.body.appendChild(field);field.select();try{document.execCommand('copy');message('#bankSettingsStatus','IBAN panoya kopyalandı.','success');}catch(e){message('#bankSettingsStatus','IBAN kopyalanamadı; elle seçip kopyalayabilirsiniz.','error');}document.body.removeChild(field);});
 function updatePasswordMeter(){const value=$('#newPassword').value||'';let score=0;if(value.length>=10)score++;if(/[A-ZÇĞİÖŞÜ]/.test(value))score++;if(/[a-zçğıöşü]/.test(value))score++;if(/[0-9]/.test(value))score++;if(/[^A-Za-zÇĞİÖŞÜçğıöşü0-9]/.test(value))score++;const bar=$('#passwordMeterBar');bar.style.width=(score*20)+'%';bar.style.background=score>=4?'#2da36d':(score>=3?'#d8a13b':'#e35b80');$('#passwordMeterText').textContent=value?['Çok zayıf','Zayıf','Orta','İyi','Güçlü'][Math.max(0,score-1)]:'En az 10 karakter; büyük harf, küçük harf ve rakam içermelidir.';}
 $('#newPassword').addEventListener('input',updatePasswordMeter);
+// ===== Ek yönetim araçları: stok uyarısı, toplu fiyat, öneri üretici, Hepsiburada içe aktarma =====
+(function injectAdminExtraStyles(){
+  if(document.getElementById('adminExtraStyles'))return;
+  const css='.stock-alert-banner{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px;padding:12px 16px;border:1px solid #f0c36d;background:#fff8e6;color:#6b4a00;border-radius:14px;font-size:14px;line-height:1.45}.stock-alert-banner[hidden]{display:none}.stock-alert-banner.has-out{border-color:#e9a0a0;background:#fff0f0;color:#8a1f1f}.stock-alert-banner strong{font-weight:800}.stock-alert-banner .btn{margin-left:auto}.hb-import-box{margin:0 0 18px;padding:14px;border:1px dashed var(--line,#e5d5dc);border-radius:14px}.hb-import-row{display:flex;gap:10px;flex-wrap:wrap}.hb-import-row input{flex:1 1 260px}.bulk-price-tools{margin-top:8px;padding-top:6px;border-top:1px solid var(--line,#eee)}';
+  const style=document.createElement('style');style.id='adminExtraStyles';style.textContent=css;document.head.appendChild(style);
+})();
+function on(selector,eventName,handler){const el=document.querySelector(selector);if(el)el.addEventListener(eventName,handler);}
+
+// --- Stok uyarısı ---
+function renderStockAlert(){
+  const main=document.querySelector('.admin-main');if(!main||!adminData)return;
+  let box=document.getElementById('stockAlertBanner');
+  if(!box){box=document.createElement('div');box.id='stockAlertBanner';box.className='stock-alert-banner';box.setAttribute('role','status');main.insertBefore(box,main.firstChild);}
+  const active=(adminData.products||[]).filter(p=>p.active);
+  const out=active.filter(p=>productStock(p)<=0);
+  const low=active.filter(p=>{const n=productStock(p);return n>0&&n<=5;});
+  if(!out.length&&!low.length){box.hidden=true;box.innerHTML='';return;}
+  const shortName=p=>{const n=String(p.name||'');return n.length>38?n.slice(0,36)+'…':n;};
+  const examples=out.concat(low).slice(0,3).map(p=>esc(shortName(p))+' ('+productStock(p)+')').join(', ');
+  const parts=[];
+  if(out.length)parts.push('<strong>'+out.length+' ürün tükendi</strong>');
+  if(low.length)parts.push('<strong>'+low.length+' ürünün stoğu azaldı</strong> (5 ve altı)');
+  box.className='stock-alert-banner'+(out.length?' has-out':'');
+  box.hidden=false;
+  box.innerHTML='<span>⚠ '+parts.join(' · ')+'. '+examples+((out.length+low.length)>3?' ve diğerleri':'')+'</span>'+(adminSectionAllowed('stock')?'<button type="button" class="btn btn-soft btn-small" data-goto-section="stock">STOK YÖNETİMİNE GİT</button>':'');
+}
+
+// --- Başlık ve açıklama önerisi (şablon tabanlı, yapay zekâ değildir) ---
+function trTitleCase(text){
+  return String(text||'').split(/\s+/).filter(Boolean).map(function(word){
+    if(/^[A-ZÇĞİÖŞÜ0-9\-\/+&]{2,}$/.test(word))return word;
+    return word.charAt(0).toLocaleUpperCase('tr-TR')+word.slice(1).toLocaleLowerCase('tr-TR');
+  }).join(' ');
+}
+function cutAtWord(text,max){
+  const t=String(text||'').trim();if(t.length<=max)return t;
+  const cut=t.slice(0,max);const i=cut.lastIndexOf(' ');
+  return (i>max*0.6?cut.slice(0,i):cut).replace(/[\s\-–,]+$/,'');
+}
+function suggestProductText(f){
+  const colors=Array.isArray(f.colors)?f.colors:[],sizes=Array.isArray(f.sizes)?f.sizes:[];
+  const baseName=String(f.name||'').replace(/\s*[–—-]\s*/g,' ').replace(/\s+/g,' ').trim();
+  let title=trTitleCase(baseName);
+  const low=s=>String(s||'').toLocaleLowerCase('tr-TR');
+  if(f.brand&&low(title).indexOf(low(f.brand))<0)title=f.brand+' '+title;
+  if(colors.length===1&&low(title).indexOf(low(colors[0]))<0)title=title+' '+trTitleCase(colors[0]);
+  title=cutAtWord(title,120);
+  const cat=low(f.category);
+  const blurb=cat.indexOf('pijama')>=0?'günlük ev kullanımı ve dinlenme için tasarlanmıştır'
+    :cat.indexOf('parfüm')>=0?'günlük kullanıma uygun, zarif bir kokudur'
+    :cat.indexOf('çanta')>=0?'günlük kullanımda tarzınızı tamamlayan bir çantadır'
+    :cat.indexOf('aksesuar')>=0?'kombinlerinizi tamamlayan şık bir aksesuardır'
+    :cat.indexOf('ev')>=0?'yaşam alanınıza şıklık katmak için tasarlanmıştır'
+    :'mağazamızın seçkisinde yer alan bir üründür';
+  const shortParts=[(title||'Bu ürün')+', '+blurb+'.'];
+  if(f.material)shortParts.push('Materyal / içerik: '+f.material+'.');
+  if(colors.length)shortParts.push('Renk seçenekleri: '+colors.join(', ')+'.');
+  if(sizes.length)shortParts.push('Beden seçenekleri: '+sizes.join(', ')+'.');
+  if(f.dimensions)shortParts.push('Ölçü: '+f.dimensions+'.');
+  const rows=[];
+  if(f.category)rows.push('- Kategori: '+f.category);
+  if(f.brand)rows.push('- Marka: '+f.brand);
+  if(f.material)rows.push('- Materyal / içerik: '+f.material);
+  if(colors.length)rows.push('- Renk: '+colors.join(', '));
+  if(sizes.length)rows.push('- Beden: '+sizes.join(', '));
+  if(f.dimensions)rows.push('- Ölçü / boyut: '+f.dimensions);
+  const long=[(title||'Ürün')+', '+blurb+'.',rows.length?'\nÜrün özellikleri\n'+rows.join('\n'):'','\nKullanım ve bakım\nYıkama ve bakım bilgileri için ürün üzerindeki etiketi takip edin. İade ve değişim koşulları için İade ve Değişim sayfasına bakabilirsiniz.'].filter(Boolean).join('\n');
+  return {title:title,short:shortParts.join(' ').slice(0,3000),long:long.slice(0,6000)};
+}
+function confirmAndApplySuggestion(suggestion,setters){
+  if(!suggestion.title){return 'Önce ürün adını girin.';}
+  const ok=window.confirm('Önerilen başlık:\n'+suggestion.title+'\n\nKısa açıklama:\n'+suggestion.short+'\n\nBunlar ürün adı, kısa açıklama ve detaylı açıklama alanlarına yazılsın mı? (Mevcut metinlerin üzerine yazılır.)');
+  if(!ok)return '';
+  setters.name(suggestion.title);setters.short(suggestion.short);setters.long(suggestion.long);
+  return 'Öneri uygulandı. Metinleri ürününüze göre düzenleyip kaydedin.';
+}
+function applySuggestionNew(){
+  const fields={name:$('#pname').value,category:$('#pcat').value,brand:$('#pBrand').value.trim(),material:$('#pMaterial').value.trim(),dimensions:$('#pDimensions').value.trim(),colors:splitTagList($('#pcolors').value),sizes:splitTagList($('#psizes').value)};
+  const result=confirmAndApplySuggestion(suggestProductText(fields),{name:v=>{$('#pname').value=v;},short:v=>{$('#pdescription').value=v;},long:v=>{$('#pLongDescription').value=v;}});
+  if(result)message('#productMessage',result,result.indexOf('Önce')===0?'error':'success');
+}
+function applySuggestionCard(card){
+  const q=s=>card.querySelector(s);
+  const fields={name:q('.p-name').value,category:q('.p-category').value,brand:q('.p-brand').value.trim(),material:q('.p-material').value.trim(),dimensions:q('.p-dimensions').value.trim(),colors:splitTagList(q('.p-colors').value),sizes:splitTagList(q('.p-sizes').value)};
+  const result=confirmAndApplySuggestion(suggestProductText(fields),{name:v=>{q('.p-name').value=v;},short:v=>{q('.p-description').value=v;},long:v=>{q('.p-long-description').value=v;}});
+  if(result)message(q('.product-message'),result+(result.indexOf('Önce')===0?'':' Kaydetmeyi unutmayın.'),result.indexOf('Önce')===0?'error':'success');
+}
+on('#suggestTextNew','click',applySuggestionNew);
+
+// --- Toplu fiyat güncelleme ---
+function roundBulkPrice(value,mode){
+  if(mode==='whole')return Math.max(1,Math.round(value));
+  if(mode==='90')return Math.max(0.9,Math.round(value-0.9)+0.9);
+  return Math.round(value*100)/100;
+}
+function computeBulkPrice(oldPrice,mode,amount,rounding){
+  let v=Number(oldPrice);
+  if(mode==='pct-up')v=v*(1+amount/100);
+  else if(mode==='pct-down')v=v*(1-amount/100);
+  else if(mode==='tl-up')v=v+amount;
+  else if(mode==='tl-down')v=v-amount;
+  else if(mode==='set')v=amount;
+  return Math.round(roundBulkPrice(v,rounding)*100)/100;
+}
+async function applyBulkPrice(){
+  const ids=Array.from(selectedDiscountProducts);
+  if(!ids.length){message('#bulkPriceMessage','Önce yukarıdaki listeden en az bir ürün seçin.','error');return;}
+  const mode=$('#bulkPriceMode').value,amount=Number($('#bulkPriceValue').value),rounding=$('#bulkPriceRound').value;
+  if(!Number.isFinite(amount)||amount<=0){message('#bulkPriceMessage','Geçerli bir değer girin.','error');return;}
+  if(mode==='pct-down'&&amount>=90){message('#bulkPriceMessage','Yüzde indirim 90’dan küçük olmalıdır.','error');return;}
+  const plan=[];
+  for(const id of ids){
+    const p=(adminData.products||[]).find(x=>Number(x.id)===id);if(!p)continue;
+    const next=computeBulkPrice(p.price,mode,amount,rounding);
+    if(!(next>=0.9&&next<=10000000)){message('#bulkPriceMessage','“'+p.name+'” için hesaplanan fiyat geçersiz. Değeri değiştirin.','error');return;}
+    plan.push({id:id,name:p.name,oldPrice:Number(p.price),newPrice:next,oldSale:Number(p.salePrice||0)});
+  }
+  if(!plan.length)return;
+  const sample=plan.slice(0,3).map(x=>'• '+String(x.name).slice(0,40)+': '+money(x.oldPrice)+' → '+money(x.newPrice)).join('\n');
+  if(!window.confirm(plan.length+' ürünün normal fiyatı güncellenecek.\n\n'+sample+(plan.length>3?'\n… ve '+(plan.length-3)+' ürün daha':'')+'\n\nİndirimli ürünlerde indirim oranı korunur. Devam edilsin mi?'))return;
+  const btn=$('#applyBulkPrice');btn.disabled=true;
+  let done=0;
+  try{
+    for(const x of plan){
+      const body={price:x.newPrice};
+      if(x.oldSale>0&&x.oldPrice>0)body.salePrice=Math.round(x.newPrice*(x.oldSale/x.oldPrice)*100)/100;
+      await api('/api/admin/product/'+x.id,{method:'PATCH',body:JSON.stringify(body)});
+      done++;message('#bulkPriceMessage',done+' / '+plan.length+' ürün güncellendi.','');
+    }
+    selectedDiscountProducts.clear();await refresh();showSection('discounts');
+    message('#bulkPriceMessage',done+' ürünün fiyatı güncellendi.','success');
+  }catch(err){
+    try{await refresh();}catch(ignore){}
+    message('#bulkPriceMessage','İşlem kısmen tamamlandı ('+done+'/'+plan.length+'): '+err.message,'error');
+  }finally{btn.disabled=false;}
+}
+on('#applyBulkPrice','click',applyBulkPrice);
+
+// --- Hepsiburada linkinden ürün bilgisi çekme ---
+on('#hbImportBtn','click',async function(){
+  const input=$('#hbImportUrl'),btn=$('#hbImportBtn'),url=String(input.value||'').trim();
+  if(!/^https:\/\/([a-z0-9-]+\.)*hepsiburada\.com\//i.test(url)){message('#hbImportMessage','Geçerli bir Hepsiburada ürün bağlantısı (https://www.hepsiburada.com/...) girin.','error');return;}
+  btn.disabled=true;message('#hbImportMessage','Ürün bilgileri okunuyor…','');
+  try{
+    const result=await api('/api/admin/product-import-url',{method:'POST',body:JSON.stringify({url:url})});
+    const p=result.product||{};
+    if(p.name)$('#pname').value=p.name;
+    if(p.description){$('#pdescription').value=p.description.slice(0,3000);$('#pLongDescription').value=p.description.slice(0,6000);}
+    if(p.brand)$('#pBrand').value=p.brand;
+    if(p.price){$('#pprice').value=String(p.price);$('#pprice').dispatchEvent(new Event('input'));}
+    if(Array.isArray(p.images)&&p.images.length){
+      const merged=(window.newProductImages||[]).concat(p.images.filter(src=>(window.newProductImages||[]).indexOf(src)<0)).slice(0,4);
+      window.newProductImages=merged;renderNewImageGallery();
+    }
+    message('#hbImportMessage','Bilgiler forma dolduruldu. Kategori, stok ve fiyatı kontrol edip ürünü kaydedin.','success');
+  }catch(err){message('#hbImportMessage',err.message,'error');}
+  finally{btn.disabled=false;}
+});
+
 // Sayfa değişiminde başlık alanını yalnızca genel bakışta göster.
 showSection('overview');
 refresh().catch(err=>{if(err.message.indexOf('Yönetici girişi')>=0||err.message.indexOf('giriş')>=0){$('#loginScreen').hidden=false;$('#adminApp').hidden=true;}else{$('#loginScreen').hidden=false;message('#loginError',err.message,'error');}});

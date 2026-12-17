@@ -1839,6 +1839,7 @@ app.use('/api/admin', function adminAuditMiddleware(req, res, next) {
         '/product': 'Ürün ekleme',
         '/product/:id': 'Ürün güncelleme',
         '/upload-image': 'Ürün görseli yükleme',
+        '/product-import-url': 'Hepsiburada ürün bilgisi okuma',
         '/products/import': 'Toplu ürün aktarımı',
         '/order/:id': 'Sipariş güncelleme',
         '/category': 'Kategori oluşturma',
@@ -2259,6 +2260,17 @@ app.post('/api/admin/product',requireAdmin,(req,res)=>{
   checked.value.category=category.name;
   const p=Object.assign({id:d.nextId++,active:true,createdAt:new Date().toISOString(),colors:[],sizes:[]},checked.value);
   d.products.unshift(p);save(d);res.status(201).json({ok:true,product:p});
+});
+app.post('/api/admin/product-import-url',requireAdmin,async(req,res)=>{
+  if(!enforceEndpointLimit(req,res,'admin-product-url-import',20,60*60*1000))return;
+  try{
+    const product=await require('./lib/hepsiburada-import').importFromUrl(String((req.body||{}).url||''));
+    res.set('Cache-Control','no-store');
+    res.json({ok:true,product:product});
+  }catch(error){
+    const status=Number(error&&error.status)||500;
+    res.status(status>=400&&status<600?status:500).json({error:status===500?'Ürün bilgisi okunamadı. Daha sonra tekrar deneyin.':String(error.message||'Ürün bilgisi okunamadı.')});
+  }
 });
 app.post('/api/admin/upload-image',requireAdmin,express.raw({type:function(req){return /^image\/(?:jpeg|png|webp)$/i.test(String(req.get('content-type')||'').split(';')[0]);},limit:'4mb'}),(req,res)=>{
   if(!enforceEndpointLimit(req,res,'admin-image-upload',40,60*60*1000))return;
