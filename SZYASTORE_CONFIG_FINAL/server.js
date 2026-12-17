@@ -2272,7 +2272,7 @@ app.post('/api/admin/product-import-url',requireAdmin,async(req,res)=>{
     res.status(status>=400&&status<600?status:500).json({error:status===500?'Ürün bilgisi okunamadı. Daha sonra tekrar deneyin.':String(error.message||'Ürün bilgisi okunamadı.')});
   }
 });
-app.post('/api/admin/upload-image',requireAdmin,express.raw({type:function(req){return /^image\/(?:jpeg|png|webp)$/i.test(String(req.get('content-type')||'').split(';')[0]);},limit:'4mb'}),(req,res)=>{
+app.post('/api/admin/upload-image',requireAdmin,express.raw({type:function(req){return /^image\/(?:jpeg|png|webp)$/i.test(String(req.get('content-type')||'').split(';')[0]);},limit:'4mb'}),async (req,res)=>{
   if(!enforceEndpointLimit(req,res,'admin-image-upload',40,60*60*1000))return;
   let mime='',buffer=null;
   if(Buffer.isBuffer(req.body)){
@@ -2287,6 +2287,16 @@ app.post('/api/admin/upload-image',requireAdmin,express.raw({type:function(req){
   if(!buffer||!buffer.length||buffer.length>4*1024*1024)return res.status(400).json({error:'Fotoğraf 4 MB sınırını aşıyor. Daha küçük bir görsel seçin.'});
   const signatures={'image/jpeg':buffer.slice(0,3).equals(Buffer.from([0xff,0xd8,0xff])),'image/png':buffer.slice(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])),'image/webp':buffer.slice(0,4).toString('ascii')==='RIFF'&&buffer.slice(8,12).toString('ascii')==='WEBP'};
   if(!signatures[mime])return res.status(400).json({error:'Fotoğraf dosyasının içeriği türüyle eşleşmiyor. Dosyayı yeniden kaydedip deneyin.'});
+  const cloudCfg=require('./lib/cloudinary').getConfig();
+  if(cloudCfg){
+    try{
+      const url=await require('./lib/cloudinary').uploadImage(buffer,mime,cloudCfg,'szyastore');
+      return res.status(201).json({ok:true,image:url,bytes:buffer.length,mime:mime,storage:'cloudinary'});
+    }catch(error){
+      console.error('Cloudinary yukleme hatasi:',error&&error.message);
+      return res.status(502).json({error:'Fotoğraf bulut depoya yüklenemedi. Biraz sonra tekrar deneyin.'});
+    }
+  }
   const ext=mime==='image/jpeg'?'jpg':(mime==='image/png'?'png':'webp');
   const filename=crypto.randomBytes(12).toString('hex')+'.'+ext;
   const uploadDir=UPLOAD_DIR;
