@@ -1565,6 +1565,13 @@ app.post('/api/checkout',function(req,res,next){
     try {
       const paytrResult=await paytrPost(paytrPayload);
       const iframeToken=String(paytrResult.token||'');
+console.info(JSON.stringify({
+    event:'paytr_token_check',
+    length:iframeToken.length,
+    alphanumeric:/^[A-Za-z0-9]+$/.test(iframeToken),
+    urlSafe:/^[A-Za-z0-9_-]+$/.test(iframeToken),
+    hasPadding:iframeToken.endsWith('=')
+}));
       if(!/^[A-Za-z0-9]{20,120}$/.test(iframeToken)) throw new Error('PayTR güvenli ödeme formu doğrulanamadı.');
       const latest=db(),latestCustomer=latest.users.find(function(user){return Number(user.id)===Number(customer.id);});
       if(!latestCustomer)return res.status(401).json({error:'Hesabınız ödeme sırasında bulunamadı. Lütfen yeniden giriş yapın.'});
