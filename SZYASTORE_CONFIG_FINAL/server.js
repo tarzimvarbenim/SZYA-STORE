@@ -1572,7 +1572,7 @@ console.info(JSON.stringify({
     urlSafe:/^[A-Za-z0-9_-]+$/.test(iframeToken),
     hasPadding:iframeToken.endsWith('=')
 }));
-      if(!/^[A-Za-z0-9]{20,120}$/.test(iframeToken)) throw new Error('PayTR güvenli ödeme formu doğrulanamadı.');
+      if(!/^[A-Za-z0-9_-]{20,120}$/.test(iframeToken)) throw new Error('PayTR güvenli ödeme formu doğrulanamadı.');
       const latest=db(),latestCustomer=latest.users.find(function(user){return Number(user.id)===Number(customer.id);});
       if(!latestCustomer)return res.status(401).json({error:'Hesabınız ödeme sırasında bulunamadı. Lütfen yeniden giriş yapın.'});
       if(!reserveStockForItems(latest,items))return res.status(409).json({error:'Ödeme oturumu hazırlanırken stok değişti. Bu işlem için ödeme başlatılmadı; sepetinizi yenileyin.'});
@@ -1640,7 +1640,7 @@ app.get('/odeme/paytr/:orderId',(req,res)=>{
   const d=db(),order=(d.orders||[]).find(function(item){return String(item.id)===String(req.params.orderId)&&item.payment==='PayTR'&&Number(item.userId)===Number(req.session.user.id);});
   if(!order||!order.paytrIframeToken)return res.status(404).send('PayTR ödeme oturumu bulunamadı. Hesabım bölümünden sipariş durumunu kontrol edin.');
   const token=String(order.paytrIframeToken);
-  if(!/^[A-Za-z0-9]{20,120}$/.test(token))return res.status(400).send('Geçersiz ödeme oturumu.');
+  if(!/^[A-Za-z0-9_-]{20,120}$/.test(token))return res.status(400).send('Geçersiz ödeme oturumu.');
   res.set('Cache-Control','no-store');
   res.send('<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Güvenli Ödeme | SZYASTORE</title><style>body{margin:0;background:#fff8fb;color:#30232b;font:15px Arial,sans-serif}.wrap{max-width:920px;margin:28px auto;padding:20px}.card{background:#fff;border:1px solid #f0d7e3;border-radius:18px;padding:24px;box-shadow:0 12px 35px #9d52751a}.brand{color:#e13d83;font-weight:800;font-size:24px}.muted{color:#806d77;font-size:13px;line-height:1.6}iframe{width:100%;min-height:700px;border:0;display:block}a{color:#d83278}</style></head><body><main class="wrap"><section class="card"><div class="brand">SZYASTORE</div><h1>Güvenli kart ödemesi</h1><p class="muted">Sipariş #'+String(order.id)+' · Kart bilgilerin PayTR tarafından sunulan güvenli formda alınır. Kart numaran ve CVV bilgin SZYASTORE sunucusuna gönderilmez.</p><iframe src="https://www.paytr.com/odeme/guvenli/'+token+'" id="paytriframe" title="PayTR Güvenli Ödeme" frameborder="0" scrolling="no"></iframe><p class="muted">Ödeme tamamlandığında sipariş durumun PayTR sunucu bildirimiyle güncellenir. <a href="/hesabim">Hesabım ve siparişlerim</a></p></section></main><script src="https://www.paytr.com/js/iframeResizer.min.js"></script><script src="/assets/paytr-init.js"></script></body></html>');
 });
