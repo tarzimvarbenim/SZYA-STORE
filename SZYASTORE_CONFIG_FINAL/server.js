@@ -349,7 +349,12 @@ if (process.env.NODE_ENV === 'production') {
   if (!useMongoStore || process.env.MONGODB_SESSIONS !== '1' || !process.env.MONGODB_URI) throw new Error('Production requires MongoDB store and sessions');
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 64) throw new Error('Production requires explicit SESSION_SECRET');
   if (require('mongodb/package.json').version !== '7.10.0') throw new Error('Install mongodb@7.10.0 before production');
-  if (process.env.PAYTR_ENABLED === '1') throw new Error('PayTR production integration pending');
+  if (process.env.PAYTR_ENABLED === '1') {
+    if (process.env.PAYTR_TEST_MODE !== '1')
+        throw new Error('PayTR live payment integration pending');
+    if (!getPaytrConfig().enabled)
+        throw new Error('PayTR configuration incomplete');
+}
   if (process.env.SZYA_UPLOAD_DIR === undefined) throw new Error('Configure persistent SZYA_UPLOAD_DIR');
   if (process.env.TRUST_PROXY !== '1') console.warn('UYARI: TRUST_PROXY=1 ayarlı değil. HTTPS bir proxy/yük dengeleyici arkasında çalışılıyorsa güvenli oturum çerezi gönderilmez ve giriş yapılamaz.');
 }
