@@ -1106,25 +1106,81 @@ async function applyBulkPrice(){
 }
 on('#applyBulkPrice','click',applyBulkPrice);
 
-// --- Hepsiburada linkinden ürün bilgisi çekme ---
+// --- Hepsiburada: linkten çekme ve sayfa kaynağından doldurma ---
+function hbToPrice(value){
+  let t=String(value==null?'':value).trim().replace(/[^\d.,]/g,'');
+  if(t.indexOf(',')>=0&&t.indexOf('.')>=0)t=t.replace(/\./g,'').replace(',','.');else if(t.indexOf(',')>=0)t=t.replace(',','.');
+  const n=Number(t);return Number.isFinite(n)&&n>0&&n<10000000?Math.round(n*100)/100:0;
+}
+function hbHtmlToText(value,max){
+  const doc=new DOMParser().parseFromString('<body>'+String(value==null?'':value).replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|li|div)>/gi,'\n$&')+'</body>','text/html');
+  return String(doc.body.textContent||'').replace(/[ \t\u00a0]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim().slice(0,max);
+}
+function hbImageList(value){
+  const seen=new Set(),out=[];
+  (Array.isArray(value)?value:[value]).forEach(function(item){
+    const raw=!item?'':(typeof item==='string'?item:(item.url||item.contentUrl||''));
+    try{const u=new URL(String(raw).trim().replace(/^\/\//,'https://'));if(u.protocol==='https:'&&!u.username&&!u.password&&!seen.has(u.href)&&u.href.length<=1000){seen.add(u.href);out.push(u.href);}}catch(e){}
+  });
+  return out.slice(0,4);
+}
+function parseHepsiburadaSource(text){
+  const source=String(text||'').trim();
+  const nodes=[];
+  const collect=function(n){if(Array.isArray(n))n.forEach(collect);else if(n&&typeof n==='object'){nodes.push(n);if(n['@graph'])collect(n['@graph']);}};
+  let doc=null;
+  if(source.charAt(0)==='{'||source.charAt(0)==='['){try{collect(JSON.parse(source));}catch(e){}}
+  else{
+    doc=new DOMParser().parseFromString(source,'text/html');
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(function(sc){try{collect(JSON.parse(sc.textContent));}catch(e){}});
+  }
+  const isProduct=n=>[].concat(n['@type']).indexOf('Product')>=0;
+  const prod=nodes.find(isProduct)||{};
+  const offerNode=Array.isArray(prod.offers)?prod.offers[0]:prod.offers;
+  const offer=offerNode&&typeof offerNode==='object'?offerNode:{};
+  const meta=function(key){const el=doc&&doc.querySelector('meta[property="'+key+'"],meta[name="'+key+'"]');return el?el.getAttribute('content')||'':'';};
+  const brand=prod.brand&&typeof prod.brand==='object'?prod.brand.name:prod.brand;
+  const name=hbHtmlToText(prod.name||meta('og:title'),120).replace(/\s+[-–|]\s*Hepsiburada\s*$/i,'');
+  let images=hbImageList(prod.image);
+  if(!images.length)images=hbImageList(meta('og:image'));
+  // Hepsiburada'nın genel reklam metni ürün açıklaması değildir; kopyalanmaz.
+  let description=hbHtmlToText(prod.description||meta('og:description')||meta('description'),3000);
+  if(/hepsiburada/i.test(description))description='';
+  return {name:name,description:description,brand:hbHtmlToText(brand||'',100),color:hbHtmlToText(typeof prod.color==='string'?prod.color:'',60),price:hbToPrice(offer.price!=null?offer.price:offer.lowPrice),images:images};
+}
+function fillProductFormFromImport(p){
+  if(p.name)$('#pname').value=p.name;
+  if(p.description){$('#pdescription').value=p.description.slice(0,3000);$('#pLongDescription').value=p.description.slice(0,6000);}
+  if(p.brand)$('#pBrand').value=p.brand;
+  if(p.color&&!$('#pcolors').value.trim()){$('#pcolors').value=p.color;$('#pcolors').dispatchEvent(new Event('change'));}
+  if(p.price){$('#pprice').value=String(p.price);$('#pprice').dispatchEvent(new Event('input'));}
+  if(Array.isArray(p.images)&&p.images.length){
+    const current=window.newProductImages||[];
+    window.newProductImages=current.concat(p.images.filter(src=>current.indexOf(src)<0)).slice(0,4);
+    renderNewImageGallery();
+  }
+}
 on('#hbImportBtn','click',async function(){
   const input=$('#hbImportUrl'),btn=$('#hbImportBtn'),url=String(input.value||'').trim();
   if(!/^https:\/\/([a-z0-9-]+\.)*hepsiburada\.com\//i.test(url)){message('#hbImportMessage','Geçerli bir Hepsiburada ürün bağlantısı (https://www.hepsiburada.com/...) girin.','error');return;}
   btn.disabled=true;message('#hbImportMessage','Ürün bilgileri okunuyor…','');
   try{
     const result=await api('/api/admin/product-import-url',{method:'POST',body:JSON.stringify({url:url})});
-    const p=result.product||{};
-    if(p.name)$('#pname').value=p.name;
-    if(p.description){$('#pdescription').value=p.description.slice(0,3000);$('#pLongDescription').value=p.description.slice(0,6000);}
-    if(p.brand)$('#pBrand').value=p.brand;
-    if(p.price){$('#pprice').value=String(p.price);$('#pprice').dispatchEvent(new Event('input'));}
-    if(Array.isArray(p.images)&&p.images.length){
-      const merged=(window.newProductImages||[]).concat(p.images.filter(src=>(window.newProductImages||[]).indexOf(src)<0)).slice(0,4);
-      window.newProductImages=merged;renderNewImageGallery();
-    }
+    fillProductFormFromImport(result.product||{});
     message('#hbImportMessage','Bilgiler forma dolduruldu. Kategori, stok ve fiyatı kontrol edip ürünü kaydedin.','success');
-  }catch(err){message('#hbImportMessage',err.message,'error');}
-  finally{btn.disabled=false;}
+  }catch(err){
+    const details=$('#hbPasteDetails');if(details)details.open=true;
+    message('#hbImportMessage',err.message+' Aşağıdaki “sayfa kaynağını yapıştırın” yöntemini kullanabilirsiniz.','error');
+  }finally{btn.disabled=false;}
+});
+on('#hbPasteBtn','click',function(){
+  const box=$('#hbPasteSource'),text=String(box.value||'').trim();
+  if(!text){message('#hbImportMessage','Önce Hepsiburada sayfa kaynağını yapıştırın.','error');return;}
+  let product;
+  try{product=parseHepsiburadaSource(text);}catch(e){product=null;}
+  if(!product||(!product.name&&!product.description&&!product.images.length)){message('#hbImportMessage','Yapıştırılan metinde ürün bilgisi bulunamadı. Ürün sayfasının kaynağını (Ctrl+U → Ctrl+A → Ctrl+C) kopyaladığınızdan emin olun.','error');return;}
+  fillProductFormFromImport(product);box.value='';
+  message('#hbImportMessage','Bilgiler sayfa kaynağından forma dolduruldu ('+(product.images.length)+' fotoğraf).'+(product.description?'':' Hepsiburada açıklaması genel reklam metni olduğu için alınmadı; “✨ Başlık ve açıklama öner” ile açıklama üretebilirsiniz.')+' Kategori, stok ve fiyatı kontrol edip ürünü kaydedin.','success');
 });
 
 // Sayfa değişiminde başlık alanını yalnızca genel bakışta göster.

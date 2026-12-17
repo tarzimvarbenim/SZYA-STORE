@@ -106,7 +106,9 @@ function parseProductHtml(html) {
 
   const name = cleanText(product.name || metaContent(source, 'og:title') || '', 120)
     .replace(/\s+[-–|]\s*Hepsiburada\s*$/i, '');
-  const description = cleanText(product.description || metaContent(source, 'og:description') || metaContent(source, 'description') || '', 3000);
+  let description = cleanText(product.description || metaContent(source, 'og:description') || metaContent(source, 'description') || '', 3000);
+  // Hepsiburada'nın genel reklam metni ürün açıklaması değildir; kopyalanmaz.
+  if (/hepsiburada/i.test(description)) description = '';
   const brandValue = product.brand && typeof product.brand === 'object' ? product.brand.name : product.brand;
   const images = imageList(product.image && (Array.isArray(product.image) ? product.image : [product.image]));
   const fallbackImages = images.length ? images : imageList(metaContent(source, 'og:image'));
@@ -115,6 +117,7 @@ function parseProductHtml(html) {
     name: name,
     description: description,
     brand: cleanText(brandValue || '', 100),
+    color: cleanText(typeof product.color === 'string' ? product.color : '', 60),
     price: toPrice(offer.price != null ? offer.price : (offer.lowPrice != null ? offer.lowPrice : metaContent(source, 'product:price:amount'))),
     images: fallbackImages
   };

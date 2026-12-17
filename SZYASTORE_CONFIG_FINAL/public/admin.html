@@ -469,7 +469,8 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}
       </section>
       <section class="section" id="section-products" hidden>
         <article class="panel"><div class="panel-head"><div><h2>Yeni ürün ekle</h2><p class="panel-desc">Ürün bilgilerini, kategori, fiyat, stok ve görselini girin. Ürünler kaydedildikten sonra mağazada listelenir.</p></div><span class="pill">ÜRÜN KATALOĞU</span></div>
-          <div class="control hb-import-box"><label for="hbImportUrl">Hepsiburada linkinden doldur (kendi ürün sayfanız)</label><div class="hb-import-row"><input id="hbImportUrl" type="url" inputmode="url" maxlength="500" placeholder="https://www.hepsiburada.com/...-p-HBC..."><button class="btn btn-soft btn-small" type="button" id="hbImportBtn">LİNKTEN ÇEK</button></div><small>Başlık, açıklama, fiyat ve fotoğraf adresleri forma doldurulur; kaydetmeden önce kontrol edin. Hepsiburada otomatik okumayı engellerse bilgileri elle girebilirsiniz.</small><span class="message" id="hbImportMessage"></span></div>
+          <div class="control hb-import-box"><label for="hbImportUrl">Hepsiburada linkinden doldur (kendi ürün sayfanız)</label><div class="hb-import-row"><input id="hbImportUrl" type="url" inputmode="url" maxlength="500" placeholder="https://www.hepsiburada.com/...-p-HBC..."><button class="btn btn-soft btn-small" type="button" id="hbImportBtn">LİNKTEN ÇEK</button></div><small>Başlık, açıklama, fiyat ve fotoğraf adresleri forma doldurulur; kaydetmeden önce kontrol edin. Hepsiburada otomatik okumayı engellerse bilgileri elle girebilirsiniz.</small><span class="message" id="hbImportMessage"></span>
+            <details id="hbPasteDetails" style="margin-top:10px"><summary><b>Link çalışmazsa: sayfa kaynağını yapıştırın</b></summary><ol style="margin:8px 0 8px 18px;padding:0;font-size:13px;line-height:1.6"><li>Hepsiburada ürün sayfasını kendi tarayıcınızda açın.</li><li><b>Ctrl+U</b> tuşuna basın (sayfa kaynağı açılır).</li><li><b>Ctrl+A</b> ile hepsini seçin, <b>Ctrl+C</b> ile kopyalayın.</li><li>Aşağıya yapıştırıp düğmeye basın.</li></ol><textarea id="hbPasteSource" rows="3" placeholder="Sayfa kaynağını buraya yapıştırın (uzun bir metin olması normaldir)"></textarea><div class="form-actions"><button class="btn btn-soft btn-small" type="button" id="hbPasteBtn">YAPIŞTIRILANDAN DOLDUR</button></div></details></div>
           <form id="productForm">
             <div class="grid-3">
               <div class="control"><label for="pname">Ürün adı</label><input id="pname" maxlength="120" required></div>
@@ -700,5 +701,5 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}
   </div>
 </div>
 
-<script src="/assets/admin.js?v=20261218-r5"></script>
+<script src="/assets/admin.js?v=20261218-r6"></script>
 </body></html>
