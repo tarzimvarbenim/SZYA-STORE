@@ -1227,6 +1227,51 @@ async function hbBulkApply(){
 on('#hbBulkPreview','click',hbBulkPreview);
 on('#hbBulkApply','click',hbBulkApply);
 
+// --- Kısa başlıklar ---
+async function titlePlan(direction){
+  const r=await fetch('/assets/title-data.json?v=20261218',{cache:'no-store'});
+  if(!r.ok)throw new Error('Başlık dosyası okunamadı.');
+  const data=await r.json();
+  const from=direction==='revert'?'new':'old',to=direction==='revert'?'old':'new';
+  const plan=[];
+  (adminData.products||[]).forEach(p=>{
+    const e=data[String(p.id)];
+    if(!e)return;
+    if(String(p.name)===e[to])return;
+    // Yalnızca ürün hâlâ beklenen başlıktaysa değiştir (elle düzenlenenlere dokunma).
+    if(String(p.name)!==e[from])return;
+    plan.push({id:Number(p.id),from:p.name,to:e[to]});
+  });
+  return plan;
+}
+function titleRender(plan){
+  $('#titleOutput').textContent=plan.map(x=>'• '+x.from+'\n  → '+x.to).join('\n')||'Değişecek başlık yok.';
+}
+async function titleRun(direction,applyIt){
+  const msg='#titleMessage';
+  try{
+    const plan=await titlePlan(direction);titleRender(plan);
+    if(!applyIt){message(msg,plan.length+' ürünün başlığı değişecek.','');return;}
+    if(!plan.length){message(msg,'Değişecek başlık yok.','');return;}
+    if(!window.confirm(plan.length+' ürünün başlığı '+(direction==='revert'?'eski haline döndürülecek':'kısaltılacak')+'. Devam edilsin mi?'))return;
+    const btns=['#titleApply','#titleRevert'].map(x=>$(x));btns.forEach(b=>b.disabled=true);
+    let done=0;const failed=[];
+    try{
+      for(const x of plan){
+        try{await api('/api/admin/product/'+x.id,{method:'PATCH',body:JSON.stringify({name:x.to})});done++;}
+        catch(err){failed.push(x.from.slice(0,40)+': '+err.message);}
+        message(msg,(done+failed.length)+' / '+plan.length+' işlendi.','');
+      }
+      await refresh();showSection('discounts');
+      if(failed.length)$('#titleOutput').textContent+='\n\nHATALAR:\n'+failed.join('\n');
+      message(msg,done+' başlık güncellendi'+(failed.length?', '+failed.length+' hata.':'.'),failed.length?'error':'success');
+    }finally{btns.forEach(b=>b.disabled=false);}
+  }catch(err){message(msg,err.message||'İşlem yapılamadı.','error');}
+}
+on('#titlePreview','click',()=>titleRun('apply',false));
+on('#titleApply','click',()=>titleRun('apply',true));
+on('#titleRevert','click',()=>titleRun('revert',true));
+
 // --- Hepsiburada: linkten çekme ve sayfa kaynağından doldurma ---
 function hbToPrice(value){
   let t=String(value==null?'':value).trim().replace(/[^\d.,]/g,'');
