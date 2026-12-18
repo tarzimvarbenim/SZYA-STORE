@@ -1149,6 +1149,84 @@ async function applyBulkVariants(){
 }
 on('#applyBulkVariants','click',applyBulkVariants);
 
+// --- Hepsiburada verisiyle toplu beden/renk/foto güncelleme ---
+let hbBulkData=null;
+async function hbBulkLoad(){
+  if(hbBulkData)return hbBulkData;
+  const r=await fetch('/assets/hb-bulk-data.json?v=20261218',{cache:'no-store'});
+  if(!r.ok)throw new Error('Veri dosyası okunamadı.');
+  hbBulkData=await r.json();return hbBulkData;
+}
+function hbNorm(s){return String(s||'').toLocaleLowerCase('tr-TR').replace(/[^a-z0-9ğüşıöç]+/g,'');}
+function hbFindEntry(data,p){
+  const sku=String(p.sku||'').trim().toUpperCase();
+  if(sku){const e=data.items.find(x=>x.sku===sku);if(e)return e;}
+  const n=hbNorm(p.name);
+  let best=null;
+  data.items.forEach(x=>{const k=hbNorm(x.name);if(k.length>=12&&n.indexOf(k)===0&&(!best||k.length>hbNorm(best.name).length))best=x;});
+  return best;
+}
+function hbSplitStock(total,count,mode,fixed){
+  if(mode==='fixed')return Array(count).fill(fixed);
+  const base=Math.floor(total/count),rest=total%count;
+  return Array.from({length:count},(_,i)=>base+(i<rest?1:0));
+}
+async function hbBuildPlan(){
+  const data=await hbBulkLoad();
+  const mode=$('#hbStockMode').value,fixed=Math.max(0,Math.min(100000,Math.floor(Number($('#hbFixedStock').value)||0)));
+  const withPhotos=$('#hbWithPhotos').checked;
+  const plan=[],unmatched=[];
+  (adminData.products||[]).forEach(p=>{
+    const e=hbFindEntry(data,p);
+    if(!e){unmatched.push(p);return;}
+    const item={id:Number(p.id),name:p.name,sku:e.sku,body:{},lines:[]};
+    if(e.sizes.length||e.colors.length){
+      const rows=buildVariantRows(e.sizes,e.colors,0);
+      const stocks=hbSplitStock(Math.max(0,Math.floor(Number(p.stock)||0)),rows.length,mode,fixed);
+      rows.forEach((r,i)=>{r.stock=stocks[i];});
+      item.body.sizes=e.sizes;item.body.colors=e.colors;item.body.variantStocks=rows;
+      item.lines.push('beden: '+(e.sizes.join(', ')||'-')+' · renk: '+(e.colors.join(', ')||'-')+' · stok: '+rows.map(r=>r.stock).join('+')+' = '+rows.reduce((a,r)=>a+r.stock,0));
+    }
+    if(withPhotos&&e.images.length){
+      item.body.images=e.images.slice(0,4).map(id=>data.imageBase+id+data.imageExt);
+      item.lines.push('fotoğraf: '+item.body.images.length+' adet');
+    }
+    if(Object.keys(item.body).length)plan.push(item);
+  });
+  return {plan:plan,unmatched:unmatched};
+}
+function hbRenderPlan(r){
+  const out=$('#hbBulkOutput');
+  out.textContent=r.plan.map(x=>'• '+String(x.name).slice(0,60)+'\n    '+x.lines.join('\n    ')).join('\n')
+    +'\n\nEşleşmeyen ürün (değişmeyecek): '+r.unmatched.length;
+}
+async function hbBulkPreview(){
+  const msg='#hbBulkMessage';
+  try{const r=await hbBuildPlan();hbRenderPlan(r);message(msg,r.plan.length+' ürün güncellenecek. Uygulamak için "UYGULA"ya basın.','');}
+  catch(err){message(msg,err.message||'Önizleme hazırlanamadı.','error');}
+}
+async function hbBulkApply(){
+  const msg='#hbBulkMessage';
+  let r;
+  try{r=await hbBuildPlan();}catch(err){message(msg,err.message||'Plan hazırlanamadı.','error');return;}
+  if(!r.plan.length){message(msg,'Güncellenecek ürün bulunamadı.','error');return;}
+  hbRenderPlan(r);
+  if(!window.confirm(r.plan.length+' ürünün beden/renk'+($('#hbWithPhotos').checked?' ve fotoğraf':'')+' bilgisi güncellenecek. Mevcut beden/renk stokları yenisiyle değişir. Devam edilsin mi?'))return;
+  const btn=$('#hbBulkApply');btn.disabled=true;let done=0;const failed=[];
+  try{
+    for(const x of r.plan){
+      try{await api('/api/admin/product/'+x.id,{method:'PATCH',body:JSON.stringify(x.body)});done++;}
+      catch(err){failed.push(String(x.name).slice(0,40)+': '+err.message);}
+      message(msg,(done+failed.length)+' / '+r.plan.length+' işlendi.','');
+    }
+    await refresh();showSection('discounts');
+    $('#hbBulkOutput').textContent+=failed.length?'\n\nHATALAR:\n'+failed.join('\n'):'';
+    message(msg,done+' ürün güncellendi'+(failed.length?', '+failed.length+' ürün hata verdi (aşağıya bakın).':'.'),failed.length?'error':'success');
+  }finally{btn.disabled=false;}
+}
+on('#hbBulkPreview','click',hbBulkPreview);
+on('#hbBulkApply','click',hbBulkApply);
+
 // --- Hepsiburada: linkten çekme ve sayfa kaynağından doldurma ---
 function hbToPrice(value){
   let t=String(value==null?'':value).trim().replace(/[^\d.,]/g,'');
