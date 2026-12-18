@@ -5735,3 +5735,8 @@ body.product-lightbox-open{overflow:hidden}
   #homeBestSellerGrid{gap:10px!important}
   #homeBestSellerGrid>.product{flex-basis:calc((100% - 10px)/2.25);min-width:0}
 }
+
+.product-image-lightbox{touch-action:pan-y pinch-zoom}
+.product-lightbox-close svg,.product-lightbox-arrow svg{display:block}
+.product-lightbox-arrow{color:#fff!important;background:rgba(0,0,0,.45)!important;border-color:rgba(255,255,255,.5)!important}
+.product-lightbox-close{background:rgba(0,0,0,.45)!important}

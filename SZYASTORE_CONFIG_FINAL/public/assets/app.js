@@ -509,7 +509,7 @@ function openProductLightbox() {
   const modal=$('#productImageLightbox');if(!modal||!productLightboxGallery.length)return;
   productLightboxReturnFocus=document.activeElement;
   const main=$('#productDetailMainImage');
-  if(main){const current=productLightboxGallery.indexOf(main.getAttribute('src'));if(current>=0)productLightboxIndex=current;}
+  if(main){const abs=u=>{try{return new URL(u,location.href).href;}catch(_){return u;}};const cur=abs(main.getAttribute('src')||'');const current=productLightboxGallery.findIndex(u=>abs(u)===cur);if(current>=0)productLightboxIndex=current;}
   updateProductLightbox(productLightboxIndex);
   modal.hidden=false;document.body.classList.add('product-lightbox-open');
   const close=$('#productLightboxClose');if(close)close.focus();
@@ -527,6 +527,13 @@ function bindProductLightbox() {
   if(prev)prev.addEventListener('click',function(){updateProductLightbox(productLightboxIndex-1);});
   if(next)next.addEventListener('click',function(){updateProductLightbox(productLightboxIndex+1);});
   modal.addEventListener('click',function(event){if(event.target===modal)closeProductLightbox();});
+  let sx=0,sy=0,tracking=false;
+  modal.addEventListener('touchstart',function(e){if(e.touches.length!==1){tracking=false;return;}tracking=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+  modal.addEventListener('touchend',function(e){
+    if(!tracking||productLightboxGallery.length<2)return;tracking=false;
+    const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+    if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3)updateProductLightbox(productLightboxIndex+(dx<0?1:-1));
+  },{passive:true});
   document.addEventListener('keydown',function(event){
     if(modal.hidden)return;
     if(event.key==='Escape'){event.preventDefault();closeProductLightbox();}
@@ -565,10 +572,20 @@ function renderProductDetail() {
   const galleryHost=$('.product-detail-gallery');
   if(galleryHost&&!galleryHost.dataset.galleryBound){
     galleryHost.dataset.galleryBound='1';
+    let gx=0,gy=0,gOn=false,gSwiped=false;
+    galleryHost.addEventListener('touchstart',e=>{gOn=e.touches.length===1&&!!e.target.closest('#productDetailMainImage');gSwiped=false;if(gOn){gx=e.touches[0].clientX;gy=e.touches[0].clientY;}},{passive:true});
+    galleryHost.addEventListener('touchend',e=>{
+      if(!gOn)return;gOn=false;
+      const t=e.changedTouches[0],dx=t.clientX-gx,dy=t.clientY-gy;
+      if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy)*1.3){
+        const btn=galleryHost.querySelector('[data-gallery-step="'+(dx<0?1:-1)+'"]');
+        if(btn){gSwiped=true;btn.click();}
+      }
+    },{passive:true});
     galleryHost.addEventListener('click',e=>{
       const zoomButton=e.target.closest('#productImageZoomButton');
       const mainImageClick=e.target.closest('#productDetailMainImage');
-      if(zoomButton||mainImageClick){openProductLightbox();return;}
+      if(zoomButton||mainImageClick){if(gSwiped){gSwiped=false;return;}openProductLightbox();return;}
       const stepButton=e.target.closest('[data-gallery-step]');
       if(stepButton){
         const buttons=Array.from(galleryHost.querySelectorAll('[data-gallery-image]'));
