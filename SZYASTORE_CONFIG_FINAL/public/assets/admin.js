@@ -1331,8 +1331,10 @@ async function descPlan(direction){
     const bk=descBackupLoad();
     (adminData.products||[]).forEach(p=>{
       const b=bk[String(p.id)];if(!b)return;
-      if(String(p.longDescription||'')===String(b.longDescription||'')&&String(p.description||'')===String(b.description||''))return;
-      plan.push({id:Number(p.id),name:p.name,body:{description:b.description||'',shortDescription:b.shortDescription||'',longDescription:b.longDescription||''},preview:String(b.longDescription||'').slice(0,160)});
+      if(String(p.longDescription||'')===String(b.longDescription||'')&&String(p.description||'')===String(b.description||'')&&['name','brand','material'].every(f=>b[f]===undefined||String(p[f]||'')===String(b[f])))return;
+      const body={description:b.description||'',shortDescription:b.shortDescription||'',longDescription:b.longDescription||''};
+      ['name','brand','material'].forEach(f=>{if(b[f]!==undefined)body[f]=b[f];});
+      plan.push({id:Number(p.id),name:p.name,body,preview:String(b.longDescription||'').slice(0,160)});
     });
     return plan;
   }
@@ -1341,8 +1343,13 @@ async function descPlan(direction){
   const data=await r.json();
   (adminData.products||[]).forEach(p=>{
     const e=data[String(p.id)];if(!e)return;
-    if(String(p.longDescription||'')===e.long&&String(p.shortDescription||'')===e.short)return;
-    plan.push({id:Number(p.id),name:p.name,body:{description:e.short,shortDescription:e.short,longDescription:e.long},preview:e.short,old:{description:p.description||'',shortDescription:p.shortDescription||'',longDescription:p.longDescription||''}});
+    const body={};const old={};let note='';
+    if(String(p.longDescription||'')!==e.long||String(p.shortDescription||'')!==e.short){Object.assign(body,{description:e.short,shortDescription:e.short,longDescription:e.long});Object.assign(old,{description:p.description||'',shortDescription:p.shortDescription||'',longDescription:p.longDescription||''});}
+    if(e.name&&String(p.name)!==e.name&&(e.nameFrom||[]).indexOf(String(p.name))>=0){body.name=e.name;old.name=p.name;note+='\n  başlık: '+p.name+' → '+e.name;}
+    if(e.brand&&String(p.brand||'')!==e.brand&&(e.brandFrom||[]).indexOf(String(p.brand||''))>=0){body.brand=e.brand;old.brand=p.brand||'';note+='\n  marka: '+p.brand+' → '+e.brand;}
+    if(e.material!==undefined&&String(p.material||'')!==e.material&&(e.materialFrom||[]).indexOf(String(p.material||''))>=0){body.material=e.material;old.material=p.material||'';note+='\n  malzeme: '+p.material+' → '+(e.material||'(boş)');}
+    if(!Object.keys(body).length)return;
+    plan.push({id:Number(p.id),name:p.name,body,preview:(body.shortDescription||'(açıklama aynı)')+note,old});
   });
   return plan;
 }
@@ -1365,7 +1372,7 @@ async function descRun(direction,applyIt){
     if(!window.confirm(plan.length+' ürünün açıklaması '+(direction==='revert'?'eski haline döndürülecek':'yeniden düzenlenecek')+'. Devam edilsin mi?'))return;
     if(direction!=='revert'){
       const bk=descBackupLoad();const fresh={};
-      plan.forEach(x=>{const k=String(x.id);if(!bk[k]){bk[k]=x.old;}fresh[k]=Object.assign({name:x.name},x.old);});
+      plan.forEach(x=>{const k=String(x.id);bk[k]=Object.assign({},x.old,bk[k]||{});fresh[k]=Object.assign({baslik:x.name},x.old);});
       descBackupSave(bk);descDownloadBackup(fresh);
     }
     const btns=['#descApply','#descRevert'].map(x=>$(x));btns.forEach(b=>b.disabled=true);
