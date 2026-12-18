@@ -350,8 +350,8 @@ if (process.env.NODE_ENV === 'production') {
   if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 64) throw new Error('Production requires explicit SESSION_SECRET');
   if (require('mongodb/package.json').version !== '7.10.0') throw new Error('Install mongodb@7.10.0 before production');
   if (process.env.PAYTR_ENABLED === '1') {
-    if (process.env.PAYTR_TEST_MODE !== '1')
-        throw new Error('PayTR live payment integration pending');
+    if (process.env.PAYTR_TEST_MODE !== '1' && process.env.PAYTR_TEST_MODE !== '0')
+        throw new Error('PAYTR_TEST_MODE 1 (test) veya 0 (canli) olmalidir');
     if (!getPaytrConfig().enabled)
         throw new Error('PayTR configuration incomplete');
 }
