@@ -212,6 +212,7 @@ function fillSellerTokens(html) {
   return String(html || '').replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => Object.prototype.hasOwnProperty.call(map, key) ? map[key] : match);
 }
 
+var HEART_OUT='<svg class="heart-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.4 4.8 6.6 4.8c1.9 0 3.5 1 4.5 2.6l.9 1.4.9-1.4c1-1.6 2.6-2.6 4.5-2.6 3.2 0 5.1 3.2 3.9 6.5-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>', HEART_FILL='<svg class="heart-ico" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.4 4.8 6.6 4.8c1.9 0 3.5 1 4.5 2.6l.9 1.4.9-1.4c1-1.6 2.6-2.6 4.5-2.6 3.2 0 5.1 3.2 3.9 6.5-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
 function esc(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -809,7 +810,7 @@ function renderProductDetail() {
   const favorite=$('#productDetailFavorite');
   favorite.dataset.detailFavorite=String(product.id);
   favorite.setAttribute('aria-pressed',isFavorite(product.id)?'true':'false');
-  favorite.innerHTML=isFavorite(product.id)?'♥ <span>Favorilerimde</span>':'♡ <span>Favorilere ekle</span>';
+  favorite.innerHTML=isFavorite(product.id)?HEART_FILL+' <span>Favorilerimde</span>':HEART_OUT+' <span>Favorilere ekle</span>';
   const favoriteMessage=$('#productDetailMessage');
   if(favoriteMessage)favoriteMessage.textContent='';
 
@@ -1425,7 +1426,7 @@ document.addEventListener('click', async event => {
     saveFavoriteIds(next);
     const selected=isFavorite(id);
     detailFavorite.setAttribute('aria-pressed',selected?'true':'false');
-    detailFavorite.innerHTML=selected?'♥ <span>Favorilerimde</span>':'♡ <span>Favorilere ekle</span>';
+    detailFavorite.innerHTML=selected?HEART_FILL+' <span>Favorilerimde</span>':HEART_OUT+' <span>Favorilere ekle</span>';
     const status=$('#productDetailMessage');
     if(status)status.textContent=selected?'Ürün favori listenize eklendi.':'Ürün favorilerinizden çıkarıldı.';
     return;

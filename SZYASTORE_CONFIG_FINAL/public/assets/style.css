@@ -5694,3 +5694,5 @@ body.product-lightbox-open{overflow:hidden}
   .product-detail-side-panel .detail-side-link{display:none!important}
   html.szy-product-route #productDetailContent .product-detail-prices strong{font-size:24px!important}
 }
+.product-detail-favorite{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.product-detail-favorite .heart-ico{flex:none;width:18px;height:18px}
