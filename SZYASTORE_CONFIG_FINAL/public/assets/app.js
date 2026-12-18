@@ -859,6 +859,26 @@ function renderProductDetail() {
   setPageMeta(product.name+' | SZYASTORE',cleanCustomerProductText(product.description)||product.name+' ürününü SZYASTORE’da incele.','/urun/'+Number(product.id),gallery[0]||'');
   loadProductReviews(Number(product.id));
 }
+
+function initHomeCarousel(grid){
+  if(!grid)return;
+  let wrap=grid.parentElement;
+  if(!wrap.classList.contains('hcarousel')){
+    wrap=document.createElement('div');wrap.className='hcarousel';
+    grid.parentNode.insertBefore(wrap,grid);wrap.appendChild(grid);
+    const mk=(dir,label,svg)=>{const b=document.createElement('button');b.type='button';b.className='hc-btn hc-'+dir;b.setAttribute('aria-label',label);b.innerHTML=svg;wrap.appendChild(b);return b;};
+    const prev=mk('prev','Önceki ürünler','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>');
+    const next=mk('next','Sonraki ürünler','<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>');
+    const step=()=>Math.max(grid.clientWidth*0.85,200);
+    prev.addEventListener('click',()=>grid.scrollBy({left:-step(),behavior:'smooth'}));
+    next.addEventListener('click',()=>grid.scrollBy({left:step(),behavior:'smooth'}));
+    const upd=()=>{const max=grid.scrollWidth-grid.clientWidth-4;wrap.classList.toggle('hc-start',grid.scrollLeft<=4);wrap.classList.toggle('hc-end',grid.scrollLeft>=max);wrap.classList.toggle('hc-none',max<=0);};
+    grid.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);
+    wrap._upd=upd;
+  }
+  grid.scrollLeft=0;
+  requestAnimationFrame(()=>wrap._upd&&wrap._upd());setTimeout(()=>wrap._upd&&wrap._upd(),400);
+}
 function renderProducts(container, items, options) {
   if (!container) return;
   container.innerHTML = items.map(product => productCard(product, options)).join('') ||
@@ -1157,7 +1177,7 @@ function renderRoute() {
     if(count){count.classList.remove('is-discount-summary');count.removeAttribute('aria-label');count.textContent=chosen.length+' ürün';}
     renderProducts($('#productsGrid'),chosen);
     const bestSection=$('#homeBestSellerSection');if(bestSection){bestSection.hidden=!best.length;if(best.length)renderProducts($('#homeBestSellerGrid'),best.sort(byManualOrder));}
-    const newSection=$('#homeNewArrivalsSection');if(newSection){newSection.hidden=!arrivals.length;if(arrivals.length)renderProducts($('#homeNewArrivalsGrid'),arrivals.sort(byManualOrder));}
+    const newSection=$('#homeNewArrivalsSection');if(newSection){newSection.hidden=!arrivals.length;if(arrivals.length)renderProducts($('#homeNewArrivalsGrid'),arrivals.sort(byManualOrder));initHomeCarousel($('#homeNewArrivalsGrid'));}
     renderRecentlyViewed();
     setPageMeta('SZYASTORE | Stilini tamamlayan seçki','Çanta, parfüm, pijama takımları, aksesuar ve ev & yaşam ürünlerini SZYASTORE koleksiyonunda keşfet.','/');
     return;

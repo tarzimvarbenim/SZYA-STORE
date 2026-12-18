@@ -5709,3 +5709,20 @@ body.product-lightbox-open{overflow:hidden}
 
 /* Ürün açıklaması: satır sonları ve maddeler okunaklı görünsün */
 #productDetailLongDescription{white-space:pre-line;line-height:1.7}
+
+/* Yeni Gelenler: yana kayan slayt */
+.hcarousel{position:relative}
+#homeNewArrivalsGrid{display:flex!important;grid-template-columns:none!important;flex-wrap:nowrap!important;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;gap:16px!important;padding:4px 2px 14px;scrollbar-width:none;overscroll-behavior-x:contain}
+#homeNewArrivalsGrid::-webkit-scrollbar{display:none}
+#homeNewArrivalsGrid>.product{flex:0 0 calc((100% - 80px)/6);min-width:200px;scroll-snap-align:start}
+.hc-btn{position:absolute;top:38%;z-index:3;width:42px;height:42px;border-radius:50%;border:1px solid #f1d3df;background:#fff;color:#c2185b;display:grid;place-items:center;cursor:pointer;box-shadow:0 6px 18px rgba(176,64,110,.22);transition:opacity .2s,transform .2s}
+.hc-btn:hover{transform:scale(1.07)}
+.hc-prev{left:-14px}.hc-next{right:-14px}
+.hcarousel.hc-start .hc-prev,.hcarousel.hc-end .hc-next{opacity:0;pointer-events:none}
+.hcarousel.hc-none .hc-btn{display:none}
+@media(max-width:1100px){#homeNewArrivalsGrid>.product{flex-basis:calc((100% - 32px)/3)}}
+@media(max-width:700px){
+  #homeNewArrivalsGrid{gap:10px!important}
+  #homeNewArrivalsGrid>.product{flex-basis:calc((100% - 10px)/2.25);min-width:0}
+  .hc-btn{display:none}
+}
