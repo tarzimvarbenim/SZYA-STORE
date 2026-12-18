@@ -5627,3 +5627,25 @@ body.product-lightbox-open{overflow:hidden}
 /* ===== Footer alt çubuğu: sadece telif, ortalı ===== */
 .footer-bottom{grid-template-columns:1fr;justify-items:center;text-align:center}
 .footer-bottom .footer-copy{justify-self:center;text-align:center}
+
+/* ===== Mobil görünüm cilası (20261218) ===== */
+@media(max-width:820px){
+  .hero{margin-bottom:0!important}
+  .trust-strip{margin:10px 0 0;gap:8px}
+  .trust-card{padding:9px 10px;gap:9px;border-radius:12px;box-shadow:0 3px 10px rgba(63,36,49,.05)}
+  .trust-ico{width:34px;height:34px}
+  .trust-ico svg{width:17px;height:17px}
+  .trust-txt{gap:1px}
+  .trust-txt strong{font-size:12.5px}
+  .trust-txt small{font-size:10.5px}
+  .home-editorial{margin:18px 0 24px;gap:10px}
+  .editorial-card{min-height:132px;padding:34px 16px 15px}
+  .editorial-card>div{max-width:100%}
+  .editorial-card h2{font-size:20px;margin:4px 0 5px}
+  .editorial-card p{font-size:11px;line-height:1.4;margin:0 0 8px;max-width:none}
+  /* Fotoğraflı kartlar: fotoğraf sağda düzgün bir kutuda, yazı solda okunaklı */
+  .editorial-card.has-photo{background-image:none;background:linear-gradient(125deg,#f6e4ec,#fff9fb 85%)}
+  .editorial-card.has-photo:after{display:block;content:"";position:absolute;z-index:-1;right:12px;top:12px;bottom:12px;left:auto;width:34%;height:auto;border:0;border-radius:12px;box-shadow:none;background:var(--editorial-photo) center/cover no-repeat}
+  .editorial-card.has-photo>div{max-width:62%}
+  .editorial-card.has-photo p{display:none}
+}
