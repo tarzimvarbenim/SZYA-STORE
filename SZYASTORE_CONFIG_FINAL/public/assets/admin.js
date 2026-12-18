@@ -1321,6 +1321,71 @@ on('#titlePreview','click',()=>titleRun('apply',false));
 on('#titleApply','click',()=>titleRun('apply',true));
 on('#titleRevert','click',()=>titleRun('revert',true));
 
+// --- Ürün açıklamaları: kısalt ve düzenle ---
+const DESC_BACKUP_KEY='szyaDescBackup';
+function descBackupLoad(){try{return JSON.parse(localStorage.getItem(DESC_BACKUP_KEY)||'{}')||{};}catch(e){return {};}}
+function descBackupSave(obj){try{localStorage.setItem(DESC_BACKUP_KEY,JSON.stringify(obj));return true;}catch(e){return false;}}
+async function descPlan(direction){
+  const plan=[];
+  if(direction==='revert'){
+    const bk=descBackupLoad();
+    (adminData.products||[]).forEach(p=>{
+      const b=bk[String(p.id)];if(!b)return;
+      if(String(p.longDescription||'')===String(b.longDescription||'')&&String(p.description||'')===String(b.description||''))return;
+      plan.push({id:Number(p.id),name:p.name,body:{description:b.description||'',shortDescription:b.shortDescription||'',longDescription:b.longDescription||''},preview:String(b.longDescription||'').slice(0,160)});
+    });
+    return plan;
+  }
+  const r=await fetch('/assets/desc-data.json?v=20261218',{cache:'no-store'});
+  if(!r.ok)throw new Error('Açıklama dosyası okunamadı.');
+  const data=await r.json();
+  (adminData.products||[]).forEach(p=>{
+    const e=data[String(p.id)];if(!e)return;
+    if(String(p.longDescription||'')===e.long&&String(p.shortDescription||'')===e.short)return;
+    plan.push({id:Number(p.id),name:p.name,body:{description:e.short,shortDescription:e.short,longDescription:e.long},preview:e.short,old:{description:p.description||'',shortDescription:p.shortDescription||'',longDescription:p.longDescription||''}});
+  });
+  return plan;
+}
+function descRender(plan){
+  $('#descOutput').textContent=plan.map(x=>'• '+x.name+'\n  → '+x.preview).join('\n')||'Değişecek açıklama yok.';
+}
+function descDownloadBackup(obj){
+  try{
+    const blob=new Blob([JSON.stringify(obj,null,1)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='szyastore-eski-aciklamalar-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500);
+  }catch(e){}
+}
+async function descRun(direction,applyIt){
+  const msg='#descMessage';
+  try{
+    const plan=await descPlan(direction);descRender(plan);
+    if(!applyIt){message(msg,plan.length+' ürünün açıklaması değişecek.','');return;}
+    if(!plan.length){message(msg,direction==='revert'?'Geri alınacak kayıt yok (bu tarayıcıda yedek bulunamadı).':'Değişecek açıklama yok.','');return;}
+    if(!window.confirm(plan.length+' ürünün açıklaması '+(direction==='revert'?'eski haline döndürülecek':'yeniden düzenlenecek')+'. Devam edilsin mi?'))return;
+    if(direction!=='revert'){
+      const bk=descBackupLoad();const fresh={};
+      plan.forEach(x=>{const k=String(x.id);if(!bk[k]){bk[k]=x.old;}fresh[k]=Object.assign({name:x.name},x.old);});
+      descBackupSave(bk);descDownloadBackup(fresh);
+    }
+    const btns=['#descApply','#descRevert'].map(x=>$(x));btns.forEach(b=>b.disabled=true);
+    let done=0;const failed=[];
+    try{
+      for(const x of plan){
+        try{await api('/api/admin/product/'+x.id,{method:'PATCH',body:JSON.stringify(x.body)});done++;}
+        catch(err){failed.push(String(x.name).slice(0,40)+': '+err.message);}
+        message(msg,(done+failed.length)+' / '+plan.length+' işlendi.','');
+      }
+      await refresh();showSection('discounts');
+      if(failed.length)$('#descOutput').textContent+='\n\nHATALAR:\n'+failed.join('\n');
+      message(msg,done+' açıklama güncellendi'+(failed.length?', '+failed.length+' hata.':'.'),failed.length?'error':'success');
+    }finally{btns.forEach(b=>b.disabled=false);}
+  }catch(err){message(msg,err.message||'İşlem yapılamadı.','error');}
+}
+on('#descPreview','click',()=>descRun('apply',false));
+on('#descApply','click',()=>descRun('apply',true));
+on('#descRevert','click',()=>descRun('revert',true));
+
 // --- Hepsiburada: linkten çekme ve sayfa kaynağından doldurma ---
 function hbToPrice(value){
   let t=String(value==null?'':value).trim().replace(/[^\d.,]/g,'');

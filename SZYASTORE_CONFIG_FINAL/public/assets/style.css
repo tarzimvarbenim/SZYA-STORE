@@ -5706,3 +5706,6 @@ body.product-lightbox-open{overflow:hidden}
 .checkout-step:not([hidden]){animation:szyStepIn .38s ease both}
 @keyframes szyStepIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.checkout-step:not([hidden]){animation:none}}
+
+/* Ürün açıklaması: satır sonları ve maddeler okunaklı görünsün */
+#productDetailLongDescription{white-space:pre-line;line-height:1.7}
