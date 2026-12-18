@@ -513,8 +513,9 @@ async function refresh(){
       try{
         const sh=await api('/api/admin/shipping-settings');
         $('#shippingEnabled').checked=!!sh.configured;
-        $('#shippingFlatRate').value=sh.fee==null?'0':sh.fee;
-        $('#shippingFreeThreshold').value=sh.freeThreshold==null?'':sh.freeThreshold;
+        shippingMethodsState=(Array.isArray(sh.methods)?sh.methods:[]).map(m=>({id:m.id||'',name:m.name||'',estimate:m.estimate||'',fee:m.fee==null?'':m.fee,freeThreshold:m.freeThreshold==null?'':m.freeThreshold,trackUrl:m.trackUrl||'',active:m.active!==false}));
+        if(!shippingMethodsState.length)shippingMethodsState=[{id:'',name:'Yurtiçi Kargo',estimate:'1-2 iş günü içinde kargoya verilir',fee:150,freeThreshold:750,trackUrl:'',active:true}];
+        renderShippingMethods();
       }catch(e){message('#globalMessage','Kargo ayarları yüklenemedi: '+e.message,'error');}
     }
     if(adminSectionAllowed('payments')){
@@ -761,7 +762,55 @@ $('#saveFooterPageContent').addEventListener('click',async()=>{const slug=$('#fo
 $('#addContactSocial').addEventListener('click',()=>{const rows=Array.from(document.querySelectorAll('.contact-social-admin-row')).map(row=>({name:row.querySelector('.contact-social-name').value,url:row.querySelector('.contact-social-url').value,description:row.querySelector('.contact-social-description').value}));rows.push({name:'',url:'',description:''});renderContactSocialRows(rows);});
 $('#contactSocialRows').addEventListener('click',e=>{const button=e.target.closest('.remove-contact-social');if(!button)return;const rows=Array.from(document.querySelectorAll('.contact-social-admin-row')).map(row=>({name:row.querySelector('.contact-social-name').value,url:row.querySelector('.contact-social-url').value,description:row.querySelector('.contact-social-description').value}));rows.splice(Number(button.closest('[data-contact-social]').dataset.contactSocial),1);renderContactSocialRows(rows);});
 $('#ordersList').addEventListener('click',async e=>{const button=e.target.closest('.save-order');if(!button)return;const card=button.closest('[data-order]');button.disabled=true;const payload={status:card.querySelector('.o-status').value,paymentStatus:card.querySelector('.o-payment').value,carrier:card.querySelector('.o-carrier').value.trim(),trackingNumber:card.querySelector('.o-tracking').value.trim(),rejectionReason:card.querySelector('.o-rejection-reason').value.trim()};try{await api('/api/admin/order/'+card.dataset.order,{method:'PATCH',body:JSON.stringify(payload)});await refresh();showSection('orders');message('#globalMessage','Sipariş ve ödeme bilgileri güncellendi.','success');}catch(err){message(card.querySelector('.order-message'),err.message,'error');}finally{button.disabled=false;}});
-$('#shippingSettingsForm').addEventListener('submit',async e=>{e.preventDefault();try{const enabled=$('#shippingEnabled').checked,fee=Number($('#shippingFlatRate').value),raw=$('#shippingFreeThreshold').value.trim(),freeThreshold=raw===''?null:Number(raw);await api('/api/admin/shipping-settings',{method:'PUT',body:JSON.stringify({configured:enabled,fee:fee,freeThreshold:freeThreshold})});message('#shippingSettingsMessage',enabled?'Kargo ücretleri kaydedildi.':'Kargo ücretlendirmesi devre dışı bırakıldı.','success');}catch(err){message('#shippingSettingsMessage',err.message,'error');}});
+let shippingMethodsState=[];
+function renderShippingMethods(){
+  const host=$('#shippingMethodsList');if(!host)return;
+  host.innerHTML=shippingMethodsState.map((m,i)=>'<div class="shipping-method" data-i="'+i+'" style="border:1px solid #f0d3df;border-radius:14px;padding:14px;margin:12px 0">'
+    +'<div class="grid-3"><div class="control"><label>Kargo adı *</label><input class="sm-name" maxlength="60" value="'+esc(m.name)+'" placeholder="Örn. Yurtiçi Kargo"></div>'
+    +'<div class="control"><label>Açıklama / süre</label><input class="sm-estimate" maxlength="80" value="'+esc(m.estimate)+'" placeholder="Örn. 1-2 iş günü içinde kargoya verilir"></div>'
+    +'<div class="control"><label>Kargo ücreti (TL) *</label><input class="sm-fee" type="number" min="0" step="0.01" value="'+esc(m.fee)+'"></div></div>'
+    +'<div class="grid-3"><div class="control"><label>Ücretsiz kargo limiti (TL)</label><input class="sm-free" type="number" min="0" step="0.01" value="'+esc(m.freeThreshold)+'" placeholder="Boş = hep ücretli"></div>'
+    +'<div class="control"><label>Takip adresi (isteğe bağlı)</label><input class="sm-track" maxlength="290" value="'+esc(m.trackUrl)+'" placeholder="https://…{no}"><small>Takip numarasının geleceği yere {no} yazın.</small></div>'
+    +'<div class="control"><label class="checkline" style="margin-top:24px"><input class="sm-active" type="checkbox" '+(m.active?'checked':'')+'> Aktif</label> <button type="button" class="btn btn-danger btn-small sm-remove">Sil</button></div></div></div>').join('')||'<div class="empty">Kargo seçeneği yok. “+ KARGO SEÇENEĞİ EKLE” ile ekleyin.</div>';
+}
+(function(){
+  const host=$('#shippingMethodsList');
+  if(host){
+    host.addEventListener('input',e=>{
+      const row=e.target.closest('.shipping-method');if(!row)return;
+      const m=shippingMethodsState[Number(row.dataset.i)];if(!m)return;
+      const c=e.target.classList;
+      if(c.contains('sm-name'))m.name=e.target.value;
+      else if(c.contains('sm-estimate'))m.estimate=e.target.value;
+      else if(c.contains('sm-fee'))m.fee=e.target.value;
+      else if(c.contains('sm-free'))m.freeThreshold=e.target.value;
+      else if(c.contains('sm-track'))m.trackUrl=e.target.value;
+    });
+    host.addEventListener('change',e=>{
+      const row=e.target.closest('.shipping-method');if(!row||!e.target.classList.contains('sm-active'))return;
+      const m=shippingMethodsState[Number(row.dataset.i)];if(m)m.active=e.target.checked;
+    });
+    host.addEventListener('click',e=>{
+      if(!e.target.classList.contains('sm-remove'))return;
+      const row=e.target.closest('.shipping-method');if(!row)return;
+      shippingMethodsState.splice(Number(row.dataset.i),1);renderShippingMethods();
+    });
+  }
+  const add=$('#shippingAddMethod');
+  if(add)add.addEventListener('click',()=>{
+    if(shippingMethodsState.length>=8){message('#shippingSettingsMessage','En fazla 8 kargo seçeneği eklenebilir.','error');return;}
+    shippingMethodsState.push({id:'',name:'',estimate:'',fee:'',freeThreshold:'',trackUrl:'',active:true});renderShippingMethods();
+  });
+})();
+$('#shippingSettingsForm').addEventListener('submit',async e=>{e.preventDefault();try{
+  const enabled=$('#shippingEnabled').checked;
+  const methods=shippingMethodsState.map(m=>({id:m.id,name:String(m.name||'').trim(),estimate:String(m.estimate||'').trim(),fee:Number(m.fee),freeThreshold:String(m.freeThreshold).trim()===''?null:Number(m.freeThreshold),trackUrl:String(m.trackUrl||'').trim(),active:!!m.active}));
+  if(!methods.length)throw new Error('En az bir kargo seçeneği ekleyin.');
+  if(methods.some(m=>!m.name))throw new Error('Her kargo seçeneği için bir ad girin.');
+  if(methods.some(m=>!Number.isFinite(m.fee)||m.fee<0))throw new Error('Her seçenek için geçerli bir kargo ücreti girin (0 olabilir).');
+  await api('/api/admin/shipping-settings',{method:'PUT',body:JSON.stringify({configured:enabled,methods:methods})});
+  message('#shippingSettingsMessage',enabled?'Kargo ayarları kaydedildi.':'Kaydedildi, ancak kargo ücretlendirmesi kapalı. Sipariş almak için kutuyu işaretleyip tekrar kaydedin.',enabled?'success':'error');
+}catch(err){message('#shippingSettingsMessage',err.message,'error');}});
 $('#sellerSettingsForm').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button[type=submit]');button.disabled=true;try{const payload={};Object.keys(SELLER_INPUTS).forEach(k=>{payload[k]=$(SELLER_INPUTS[k]).value;});payload.unpaidCancelHours=Number(payload.unpaidCancelHours);const r=await api('/api/admin/seller-settings',{method:'PUT',body:JSON.stringify(payload)});await refresh();showSection('payments');message('#sellerSettingsStatus',(r.missing||[]).length?'Kaydedildi. Sipariş almak için eksik alanlar: '+r.missing.join(', '):'Satıcı bilgileri kaydedildi.',(r.missing||[]).length?'error':'success');}catch(err){message('#sellerSettingsStatus',err.message,'error');}finally{button.disabled=false;}});
 $('#bankSettingsForm').addEventListener('submit',async e=>{e.preventDefault();const button=e.target.querySelector('button[type=submit]');button.disabled=true;try{await api('/api/admin/payment-settings',{method:'PUT',body:JSON.stringify({bankName:$('#bankName').value,accountHolder:$('#bankAccountHolder').value,iban:$('#bankIban').value,branch:$('#bankBranch').value,transferNote:$('#bankTransferNote').value})});await refresh();message('#bankSettingsStatus','Banka bilgileri kaydedildi. IBAN ve hesap sahibi bilgilerini tekrar kontrol edin.','success');}catch(err){message('#bankSettingsStatus',err.message,'error');}finally{button.disabled=false;}});
 $('#adminPasswordForm').addEventListener('submit',async e=>{e.preventDefault();const payload={currentPassword:$('#currentPassword').value,newPassword:$('#newPassword').value,confirmPassword:$('#confirmPassword').value};if(payload.newPassword!==payload.confirmPassword){message('#adminPasswordMessage','Yeni şifre tekrarı eşleşmiyor.','error');return;}const button=e.target.querySelector('button[type=submit]');button.disabled=true;try{await api('/api/admin/change-password',{method:'POST',body:JSON.stringify(payload)});e.target.reset();message('#adminPasswordMessage','Yönetici şifresi güncellendi.','success');await refresh();}catch(err){message('#adminPasswordMessage',err.message,'error');}finally{button.disabled=false;}});
