@@ -65,6 +65,12 @@ function formatDate(iso) {
   return date.toLocaleString('tr-TR', { timeZone: 'Europe/Istanbul', dateStyle: 'long', timeStyle: 'short' });
 }
 
+// 11 haneli T.C. kimlik numarası kişisel veridir; müşteriye görünen metinlerde maskelenir.
+// 10 haneli vergi kimlik numarası olduğu gibi gösterilir.
+function maskTaxNumber(value) {
+  const v = String(value || '').trim();
+  return /^\d{11}$/.test(v) ? v.slice(0, 3) + '******' + v.slice(-2) : v;
+}
 function sellerBlock(s) {
   const rows = [
     ['Satıcı (unvan / ad-soyad)', s.legalName],
@@ -72,7 +78,7 @@ function sellerBlock(s) {
     ['Telefon', s.phone],
     ['E-posta', s.email],
     ['Vergi dairesi', s.taxOffice],
-    ['Vergi / T.C. kimlik no', s.taxNumber],
+    ['Vergi / T.C. kimlik no', maskTaxNumber(s.taxNumber)],
     ['MERSİS no', s.mersis],
     ['KEP adresi', s.kep]
   ].filter(function (row) { return String(row[1] || '').trim(); });
@@ -170,5 +176,5 @@ function renderStandalone(title, bodyHtml) {
 
 module.exports = {
   CONTRACT_VERSION, SELLER_FIELDS, normalizeSeller, validateSeller, missingSellerFields, sellerComplete,
-  renderPreInfo, renderContract, renderStandalone, CONTRACT_CSS, esc, money, formatDate
+  maskTaxNumber, renderPreInfo, renderContract, renderStandalone, CONTRACT_CSS, esc, money, formatDate
 };

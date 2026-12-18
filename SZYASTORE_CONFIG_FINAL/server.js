@@ -119,7 +119,7 @@ function getSeller(data) {
 }
 function publicSeller(data) {
   const seller = getSeller(data);
-  return Object.assign({}, seller, {complete: legal.sellerComplete(seller)});
+  return Object.assign({}, seller, {taxNumber: legal.maskTaxNumber(seller.taxNumber), complete: legal.sellerComplete(seller)});
 }
 
 // New accounts use salted PBKDF2-HMAC-SHA256. Existing SHA-256 hashes are
