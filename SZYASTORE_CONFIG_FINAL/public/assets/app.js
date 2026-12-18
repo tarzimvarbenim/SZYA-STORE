@@ -1968,6 +1968,8 @@ function showCheckoutStep(step) {
   if (addressProgress) addressProgress.classList.toggle('is-active', step === 'address');
   if (paymentProgress) paymentProgress.classList.toggle('is-active', step === 'payment');
   if (paymentProgress) paymentProgress.classList.toggle('is-done', step === 'success');
+  const backCart = $('#checkoutBackToCart');
+  if (backCart) backCart.hidden = step === 'success';
 }
 
 function readCheckoutAddress() {
@@ -2037,9 +2039,10 @@ async function startCheckoutFlow() {
     const summary = $('#checkoutAddressReview');
     if (summary) summary.textContent = '';
     $('#checkoutFlow').hidden = false;
+    $('#cartPage').classList.add('in-checkout'); // sepet kapanır, sadece adım adım ödeme akışı görünür
     showCheckoutStep('address');
     if (message) message.textContent = '';
-    $('#checkoutFlow').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
     if (message) message.textContent = error.message;
     if (error.message.toLowerCase().indexOf('giriş') >= 0) modal('loginModal', true);
@@ -2081,7 +2084,13 @@ if (checkoutAddressForm) {
 
 $('#checkoutBackToAddress').onclick = () => {
   showCheckoutStep('address');
-  $('#checkoutAddressStep').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+const backToCartBtn = $('#checkoutBackToCart');
+if (backToCartBtn) backToCartBtn.onclick = () => {
+  $('#checkoutFlow').hidden = true;
+  $('#cartPage').classList.remove('in-checkout');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 async function submitCheckoutOrder() {
@@ -2129,7 +2138,8 @@ async function submitCheckoutOrder() {
       bankResult.hidden = false;
       bankResult.innerHTML = '<h3>Havale / EFT bilgileri</h3><p><strong>Banka:</strong> '+esc(bank.bankName)+'</p><p><strong>Hesap sahibi:</strong> '+esc(bank.accountHolder)+'</p>'+(bank.branch?'<p><strong>Şube:</strong> '+esc(bank.branch)+'</p>':'')+'<p><strong>IBAN:</strong> <code>'+esc(bank.iban)+'</code></p><p><strong>Açıklama:</strong> <code>'+esc(result.transferReference||('SZYASTORE #'+result.orderId))+'</code></p>'+(result.paymentDeadline?'<p><strong>Son ödeme zamanı:</strong> '+esc(formatDateTime(result.paymentDeadline))+'. Bu süre içinde ödemesi ulaşmayan siparişler otomatik olarak iptal edilir.</p>':'')+'<p>Ödemen hesabımıza ulaştığında siparişin onaylanacak ve hazırlanmaya başlanacak. Sipariş özetin ve sözleşmeler e-posta adresine gönderilir; Hesabım sayfasından da ulaşabilirsin.</p>'+(bank.transferNote?'<p>'+esc(bank.transferNote)+'</p>':'');
     } else if (bankResult) { bankResult.hidden = true; bankResult.innerHTML = ''; }
-    $('#checkoutSuccessStep').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    $('#cartPage').classList.add('in-checkout');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (error) {
     if (message) message.textContent = error.message;
     if (error.totalChanged) loadCheckoutContracts();

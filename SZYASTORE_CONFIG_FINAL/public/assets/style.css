@@ -5696,3 +5696,13 @@ body.product-lightbox-open{overflow:hidden}
 }
 .product-detail-favorite{display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .product-detail-favorite .heart-ico{flex:none;width:18px;height:18px}
+
+/* ===== Ödeme akışı: adım adım (sepet kapanır, her adım ayrı ekran) ===== */
+#cartPage.in-checkout .shopping-heading,
+#cartPage.in-checkout #cartPageLayout{display:none!important}
+.checkout-back-cart{display:inline-flex;align-items:center;margin:0 0 12px;padding:8px 14px;border:1px solid #f0d3df;border-radius:999px;background:#fff;color:#b43570;font-size:13px;font-weight:700;cursor:pointer}
+.checkout-back-cart:hover{background:#fff3f8}
+.checkout-back-cart[hidden]{display:none}
+.checkout-step:not([hidden]){animation:szyStepIn .38s ease both}
+@keyframes szyStepIn{from{opacity:0;transform:translateX(26px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.checkout-step:not([hidden]){animation:none}}
