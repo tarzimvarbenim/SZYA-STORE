@@ -41,9 +41,9 @@ const categoryPages = [
 const infoPages = {
   'hakkimizda': {
     title: 'Hakkımızda',
-    lead: 'SZYASTORE; çanta, parfüm, pijama takımları, aksesuar ve ev & yaşam ürünlerini tek bir yerde sunan çevrim içi mağazadır.',
+    lead: 'SZYASTORE; çanta, parfüm ve pijama takımlarını tek bir yerde sunan, kadınlara özel çevrim içi mağazadır.',
     sections: [
-      ['SZYASTORE hakkında', '<p>SZYASTORE, günlük stilini tamamlayan ürünleri özenle seçip tek bir alışveriş deneyiminde bir araya getirir. Koleksiyonumuz çanta, parfüm, pijama takımları, aksesuar ve ev &amp; yaşam ürünlerinden oluşur.</p><p>Her ürün sayfasında ürünün temel özelliklerini, malzeme ve ölçü bilgilerini, fiyatını ve varsa beden/renk seçeneklerini açıkça paylaşırız. Siparişini verdiğin andan teslimata kadar her adımı Hesabım sayfasından takip edebilirsin.</p>'],
+      ['SZYASTORE hakkında', '<p>SZYASTORE, günlük stilini tamamlayan ürünleri özenle seçip tek bir alışveriş deneyiminde bir araya getirir. Koleksiyonumuz şu an çanta, parfüm ve pijama takımlarından oluşuyor; yeni ürünlerle sürekli büyüyor.</p><p>Her ürün sayfasında ürünün temel özelliklerini, malzeme ve ölçü bilgilerini, fiyatını ve varsa beden/renk seçeneklerini açıkça paylaşırız. Siparişini verdiğin andan teslimata kadar her adımı Hesabım sayfasından takip edebilirsin.</p>'],
       ['Alışveriş ilkelerimiz', '<ul><li>Ürün ve fiyat bilgilerini açık, anlaşılır ve güncel tutarız.</li><li>Vergiler dahil ürün bedelini ve kargo ücretini sipariş onayından önce gösteririz.</li><li>Kişisel verilerini yalnızca siparişini yerine getirmek ve yasal yükümlülüklerimiz için kullanırız.</li><li>Cayma, iade ve tüketici haklarına ilişkin bilgileri her zaman erişilebilir tutarız.</li></ul>'],
       ['Satıcı bilgileri', '{{SELLER}}']
     ]
@@ -85,7 +85,7 @@ const infoPages = {
     lead: 'Siparişlerin nasıl ve ne zaman gönderildiği, kargo ücreti ve teslimat sırasında dikkat edilmesi gerekenler.',
     sections: [
       ['Gönderim', '<p>Siparişler {{SHIPPING_CARRIER}} ile Türkiye içindeki teslimat adreslerine gönderilir. {{DISPATCH}}</p>'],
-      ['Kargo ücreti', '<p>Kargo ücreti ve varsa ücretsiz kargo alt limiti sepet ve ödeme adımında gösterilir; ödenecek toplam tutara dahildir. Onayın olmadan siparişine ek bir ücret eklenmez.</p>'],
+      ['Kargo ücreti', '<p>{{SHIPPING_FEES}}</p><p>Kargo ücreti sepet ve ödeme adımında ayrıca gösterilir ve ödenecek toplam tutara dahildir. Onayın olmadan siparişine ek bir ücret eklenmez.</p>'],
       ['Teslimat süresi', '<p>Siparişin, sipariş sırasında belirtilen süre içinde ve her durumda yasal üst sınır olan 30 gün içinde teslim edilir. Gecikme olması halinde seni bilgilendiririz; bu durumda kanundan doğan fesih ve bedel iadesi hakların saklıdır. Ürün sana teslim edilene kadar oluşabilecek kayıp ve hasarlardan satıcı sorumludur.</p>'],
       ['Teslim alırken', '<p>Paketi teslim alırken dış ambalajda ezilme, yırtılma veya ıslanma gibi bir hasar görürsen kargo görevlisine tutanak tutturmanı ve fotoğraf çekmeni öneririz. Bu öneri, sonradan fark edilen ayıplara ilişkin haklarını ortadan kaldırmaz.</p>'],
       ['Kargo takibi', '<p>Siparişin kargoya verildiğinde kargo firması ve takip numarası Hesabım sayfasında ve sipariş takibi ekranında görünür; ayrıca e-posta ile bilgilendirilirsin.</p>']
@@ -175,6 +175,18 @@ const infoPages = {
   }
 };
 
+// Kargo ücretini panelden gelen ayardan yazar; ayar değişirse sayfa da değişir.
+function shippingFeesText() {
+  const methods = ((store.shippingInfo || {}).methods || []).filter(m => m && m.name);
+  const tl = n => Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + ' TL';
+  if (!methods.length) return 'Kargo ücreti sepet ve ödeme adımında gösterilir.';
+  return methods.map(m => {
+    const fee = Number(m.fee) > 0 ? esc(m.name) + ' ile gönderimde kargo ücreti <strong>' + tl(m.fee) + '</strong>' : esc(m.name) + ' ile gönderim <strong>ücretsizdir</strong>';
+    const free = m.freeThreshold != null && Number(m.freeThreshold) > 0 && Number(m.fee) > 0 ? '; <strong>' + tl(m.freeThreshold) + ' ve üzeri</strong> siparişlerde kargo <strong>ücretsizdir</strong>' : '';
+    return fee + free + '.';
+  }).join(' ');
+}
+
 // Yönetim panelindeki satıcı bilgileriyle yasal sayfalardaki alanları doldurur.
 function fillSellerTokens(html) {
   const s = store.seller || {};
@@ -193,6 +205,7 @@ function fillSellerTokens(html) {
     RETURN_CARRIER: esc(v('returnCarrier') || 'anlaşmalı kargo firmamız'),
     RETURN_ADDRESS: esc(v('returnAddress') || v('address') || 'iletişim sayfamızdaki adres'),
     DISPATCH: esc(v('dispatchTime') || 'Siparişler ödeme onayından sonra en kısa sürede kargoya verilir.'),
+    SHIPPING_FEES: shippingFeesText(),
     UNPAID_TEXT: hours > 0 ? 'Sipariş tarihinden itibaren ' + hours + ' saat içinde ödemesi ulaşmayan siparişler otomatik olarak iptal edilir.' : '',
     KEP_TEXT: v('kep') ? ', ' + esc(v('kep')) + ' KEP adresine' : ''
   };
@@ -920,7 +933,7 @@ function renderMainNav() {
   const cats = (store.categories || []).filter(c => c && c.active !== false && c.name).map(c => {
     const key = normalize(c.name);
     return { name: String(c.name), slug: key.replace(/ /g, '-'), count: products.filter(p => normalize(p.category || '') === key).length };
-  }).filter(c => c.slug);
+  }).filter(c => c.slug && c.count > 0); // ürünü olmayan (boş) kategoriler menüde gizlenir, ürün eklenince otomatik geri gelir
   if (!cats.length) return; // veri gelmediyse sayfadaki hazır menü korunur
   const path = decodeURIComponent(location.pathname).replace(/\/$/, '').toLowerCase();
   const link = (href, label, cls, extra) => '<a' + (cls ? ' class="' + cls + '"' : '') + ' href="' + href + '"' + (path === href.toLowerCase() ? ' aria-current="page"' : '') + '>' + label + (extra || '') + '</a>';

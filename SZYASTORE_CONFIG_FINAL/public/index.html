@@ -11,8 +11,6 @@
 <a href="/kategori/canta">Çanta</a>
 <a href="/kategori/parfum">Parfüm</a>
 <a href="/kategori/pijama">Pijama Takımları</a>
-<a href="/kategori/ev-yasam">Ev &amp; Yaşam</a>
-<a href="/kategori/aksesuar">Aksesuar</a>
 <a href="/siparis-takibi" class="pink">Kargo Takip</a>
 </nav>
 <div class="drawer-scrim" id="drawerScrim" hidden></div>
@@ -24,8 +22,6 @@
     <a href="/kategori/canta"><span>Çanta</span><b>›</b></a>
     <a href="/kategori/parfum"><span>Parfüm</span><b>›</b></a>
     <a href="/kategori/pijama"><span>Pijama Takımları</span><b>›</b></a>
-    <a href="/kategori/ev-yasam"><span>Ev &amp; Yaşam</span><b>›</b></a>
-    <a href="/kategori/aksesuar"><span>Aksesuar</span><b>›</b></a>
   </div>
   <div class="drawer-dynamic" id="drawerDynamic"></div>
   <a class="drawer-sale" href="/siparis-takibi">Kargo Takip <b>➜</b></a>
@@ -42,7 +38,7 @@
 <section id="homeBestSellerSection" class="home-product-section" hidden><div class="section-title"><div><p class="section-eyebrow">ÇOK TERCİH EDİLENLER</p><h2>En Çok Satanlar</h2></div><a href="/kategori/tum-urunler">Tüm ürünler　➜</a></div><div class="products" id="homeBestSellerGrid"></div></section>
 <section id="homeNewArrivalsSection" class="home-product-section" hidden><div class="section-title"><div><p class="section-eyebrow">YENİ KOLEKSİYON</p><h2>Yeni Gelenler</h2></div><a href="/kategori/tum-urunler">Tüm ürünler　➜</a></div><div class="products" id="homeNewArrivalsGrid"></div></section>
 <section id="recentlyViewedSection" class="home-product-section" hidden><div class="section-title"><div><p class="section-eyebrow">KALDIĞIN YERDEN</p><h2>Son İncelediklerin</h2></div><a href="/kategori/tum-urunler">Alışverişe devam et　➜</a></div><div class="products" id="recentlyViewedGrid"></div></section>
-<section class="home-brand-note"><div class="home-brand-monogram">S<span>·</span></div><div><p class="section-eyebrow">SZYASTORE DÜNYASI</p><h2>Tarzına eşlik eden küçük detaylar.</h2><p>Çanta, parfüm, pijama takımları, aksesuar ve ev &amp; yaşam ürünlerini tek bir seçkide keşfet. Beğendiğin parçaları favorilerine ekle, ürün detaylarını incele ve alışverişini sana uygun zamanda tamamla.</p><a href="/bilgi/hakkimizda">SZYASTORE hakkında <span>→</span></a></div></section>
+<section class="home-brand-note"><div class="home-brand-monogram">S<span>·</span></div><div><p class="section-eyebrow">SZYASTORE DÜNYASI</p><h2>Tarzına eşlik eden küçük detaylar.</h2><p>Çanta, parfüm ve pijama takımlarını tek bir seçkide keşfet. Beğendiğin parçaları favorilerine ekle, ürün detaylarını incele ve alışverişini sana uygun zamanda tamamla.</p><a href="/bilgi/hakkimizda">SZYASTORE hakkında <span>→</span></a></div></section>
 </main>
 <main class="category-page" id="categoryPage" hidden>
   <div class="category-breadcrumb"><a href="/">Ana Sayfa</a><span>›</span><strong id="categoryBreadcrumb">Kategori</strong></div>
@@ -422,7 +418,7 @@
 </footer>
 <div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="loginModalTitle"><div class="modalbox"><button class="x" type="button" id="modalClose" aria-label="Giriş penceresini kapat">×</button><h2 id="loginModalTitle">SZYA<span>STORE</span></h2><p id="authIntro">Hesabına giriş yap veya hemen üye ol.</p><div class="tabs"><button class="tab active" data-tab="login" type="button">Giriş Yap</button><button class="tab" data-tab="register" type="button">Kayıt Ol</button></div><form id="loginForm" autocomplete="off" data-lpignore="true"><input name="loginIdentity" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="E-posta adresi" aria-label="E-posta adresi" required><input name="loginPassword" type="password" autocomplete="new-password" data-lpignore="true" maxlength="128" placeholder="Şifre" aria-label="Şifre" required><a href="#sifremi-unuttum" class="auth-forgot-link" id="forgotPasswordOpen">Şifremi unuttum</a><button class="cta full" type="submit">GİRİŞ YAP</button></form><form id="registerForm" autocomplete="on" hidden><input name="name" type="text" autocomplete="name" minlength="2" maxlength="70" placeholder="Ad soyad" required><input name="email" type="email" autocomplete="email" maxlength="254" placeholder="E-posta adresi" required><input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Şifre (en az 6 karakter)" required><input name="passwordConfirm" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Şifreyi tekrar gir" required><small class="auth-rules">Şifren en az 6 karakter olmalı ve en az bir büyük, bir küçük harf içermelidir.</small><button class="cta full" type="submit">HESAP OLUŞTUR</button></form><form id="forgotPasswordForm" autocomplete="on" hidden><p class="auth-form-intro">Hesabına kayıtlı e-posta adresini yaz. Şifre yenileme bağlantısı göndereceğiz.</p><input id="forgotEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="E-posta adresi" required><button class="cta full" type="submit">YENİLEME BAĞLANTISI GÖNDER</button><button class="auth-back-link" type="button" data-auth-back="login">← Giriş ekranına dön</button></form><form id="resetPasswordForm" autocomplete="off" hidden><p class="auth-form-intro">Yeni şifreni belirle. Bağlantı 30 dakika boyunca geçerlidir.</p><input type="hidden" name="token" id="resetPasswordToken"><input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Yeni şifre (en az 6 karakter)" required><input name="confirmPassword" type="password" autocomplete="new-password" minlength="6" maxlength="128" placeholder="Yeni şifreyi tekrar gir" required><small class="auth-rules">En az 6 karakter; en az bir büyük ve bir küçük harf.</small><button class="cta full" type="submit">ŞİFREMİ YENİLE</button><button class="auth-back-link" type="button" data-auth-back="login">← Giriş ekranına dön</button></form><p id="authMessage" class="auth-message" aria-live="polite" role="status"></p></div></div>
 <div class="modal" id="cartModal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="cartModalTitle"><div class="modalbox"><button class="x" id="cartClose" aria-label="Sepet penceresini kapat">×</button><h2 id="cartModalTitle">Sepetim</h2><div id="cartItems"></div><p id="cartTotal"></p><button class="cta full" id="checkoutBtn">ADRES TEYİDİ VE ÖDEMEYE GEÇ</button><p id="cartMessage"></p></div></div>
-<script src="/assets/app.js?v=20261218-r5"></script>
+<script src="/assets/app.js?v=20261218-r6"></script>
 <div class="product-image-lightbox" id="productImageLightbox" hidden role="dialog" aria-modal="true" aria-label="Ürün fotoğrafı görüntüleyici">
   <button type="button" class="product-lightbox-close" id="productLightboxClose" aria-label="Tam ekran fotoğrafı kapat">×</button>
   <button type="button" class="product-lightbox-arrow product-lightbox-prev" id="productLightboxPrev" aria-label="Önceki fotoğraf">‹</button>

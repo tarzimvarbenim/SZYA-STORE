@@ -974,7 +974,7 @@ function cleanFavoriteIds(input, data) {
   });
   return ids.slice(0, 500);
 }
-app.get('/api/store',(req,res)=>{res.set('Cache-Control','no-store');const d=db();res.json({products:d.products.filter(p=>p.active),categories:d.categories.filter(c=>c.active),campaign:d.campaign||{active:false},footerLinks:d.footerLinks||[],pageContents:d.pageContents||{},seller:publicSeller(d),user:req.session.user||null,cart:readCart(req,d)});});
+app.get('/api/store',(req,res)=>{res.set('Cache-Control','no-store');const d=db();res.json({products:d.products.filter(p=>p.active),categories:d.categories.filter(c=>c.active),campaign:d.campaign||{active:false},footerLinks:d.footerLinks||[],pageContents:d.pageContents||{},seller:publicSeller(d),shippingInfo:(function(){try{const c=getShippingConfig();return {methods:c.configured?c.methods.map(function(m){return {name:m.name,estimate:m.estimate||'',fee:m.fee,freeThreshold:m.freeThreshold};}):[]};}catch(e){return {methods:[]};}})(),user:req.session.user||null,cart:readCart(req,d)});});
 app.get('/api/me',(req,res)=>{res.set('Cache-Control','no-store');res.json({user:req.session.user||null});});
 app.get('/api/profile',requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');
