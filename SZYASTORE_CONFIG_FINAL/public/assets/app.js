@@ -1176,7 +1176,7 @@ function renderRoute() {
     const count=$('#productCount');
     if(count){count.classList.remove('is-discount-summary');count.removeAttribute('aria-label');count.textContent=chosen.length+' ürün';}
     renderProducts($('#productsGrid'),chosen);
-    const bestSection=$('#homeBestSellerSection');if(bestSection){bestSection.hidden=!best.length;if(best.length)renderProducts($('#homeBestSellerGrid'),best.sort(byManualOrder));}
+    const bestSection=$('#homeBestSellerSection');if(bestSection){bestSection.hidden=!best.length;if(best.length)renderProducts($('#homeBestSellerGrid'),best.sort(byManualOrder));initHomeCarousel($('#homeBestSellerGrid'));}
     const newSection=$('#homeNewArrivalsSection');if(newSection){newSection.hidden=!arrivals.length;if(arrivals.length)renderProducts($('#homeNewArrivalsGrid'),arrivals.sort(byManualOrder));initHomeCarousel($('#homeNewArrivalsGrid'));}
     renderRecentlyViewed();
     setPageMeta('SZYASTORE | Stilini tamamlayan seçki','Çanta, parfüm, pijama takımları, aksesuar ve ev & yaşam ürünlerini SZYASTORE koleksiyonunda keşfet.','/');
