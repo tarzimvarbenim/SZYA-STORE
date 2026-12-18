@@ -1106,6 +1106,49 @@ async function applyBulkPrice(){
 }
 on('#applyBulkPrice','click',applyBulkPrice);
 
+// --- Toplu beden / renk / stok ---
+function splitList(v){return Array.from(new Set(String(v||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean)));}
+function buildVariantRows(sizes,colors,stock){
+  const rows=[];
+  if(sizes.length&&colors.length)sizes.forEach(s=>colors.forEach(c=>rows.push({size:s,color:c,stock:stock})));
+  else if(sizes.length)sizes.forEach(s=>rows.push({size:s,color:'',stock:stock}));
+  else if(colors.length)colors.forEach(c=>rows.push({size:'',color:c,stock:stock}));
+  return rows;
+}
+async function applyBulkVariants(){
+  const msg='#bulkVariantMessage';
+  const ids=Array.from(selectedDiscountProducts);
+  if(!ids.length){message(msg,'Önce yukarıdaki listeden en az bir ürün seçin.','error');return;}
+  const newSizes=splitList($('#bulkSizes').value),newColors=splitList($('#bulkColors').value);
+  const stock=Number($('#bulkVariantStock').value);
+  if(!Number.isInteger(stock)||stock<0||stock>100000){message(msg,'Stok 0 ile 100000 arasında tam sayı olmalıdır.','error');return;}
+  if(!newSizes.length&&!newColors.length){message(msg,'En az bir beden veya renk girin.','error');return;}
+  const plan=[];
+  for(const id of ids){
+    const p=(adminData.products||[]).find(x=>Number(x.id)===id);if(!p)continue;
+    const sizes=newSizes.length?newSizes:(p.sizes||[]),colors=newColors.length?newColors:(p.colors||[]);
+    const rows=buildVariantRows(sizes,colors,stock);
+    if(!rows.length||rows.length>200)continue;
+    plan.push({id:id,name:p.name,sizes:sizes,colors:colors,rows:rows});
+  }
+  if(!plan.length){message(msg,'Uygulanacak ürün bulunamadı.','error');return;}
+  const sample=plan.slice(0,3).map(x=>'• '+String(x.name).slice(0,40)+': '+x.rows.length+' seçenek × '+stock+' adet = '+(x.rows.length*stock)+' adet').join('\n');
+  if(!window.confirm(plan.length+' ürünün beden/renk ve stok bilgisi değişecek (mevcut varyant stokları yenisiyle değişir).\n\n'+sample+(plan.length>3?'\n… ve '+(plan.length-3)+' ürün daha':'')+'\n\nDevam edilsin mi?'))return;
+  const btn=$('#applyBulkVariants');btn.disabled=true;let done=0;
+  try{
+    for(const x of plan){
+      await api('/api/admin/product/'+x.id,{method:'PATCH',body:JSON.stringify({sizes:x.sizes,colors:x.colors,variantStocks:x.rows})});
+      done++;message(msg,done+' / '+plan.length+' ürün güncellendi.','');
+    }
+    selectedDiscountProducts.clear();await refresh();showSection('discounts');
+    message(msg,done+' ürünün beden/stok bilgisi güncellendi.','success');
+  }catch(err){
+    try{await refresh();}catch(ignore){}
+    message(msg,'İşlem kısmen tamamlandı ('+done+'/'+plan.length+'): '+err.message,'error');
+  }finally{btn.disabled=false;}
+}
+on('#applyBulkVariants','click',applyBulkVariants);
+
 // --- Hepsiburada: linkten çekme ve sayfa kaynağından doldurma ---
 function hbToPrice(value){
   let t=String(value==null?'':value).trim().replace(/[^\d.,]/g,'');
