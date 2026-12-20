@@ -2571,12 +2571,49 @@ app.get('/robots.txt',(req,res)=>{
 });
 app.get('/sitemap.xml',(req,res)=>{
   const base=publicSiteBase(req),d=db(),urls=[];
-  const add=(loc,lastmod)=>{let stamp='';if(lastmod){const parsed=new Date(lastmod);if(Number.isFinite(parsed.getTime()))stamp='<lastmod>'+xmlEscape(parsed.toISOString().slice(0,10))+'</lastmod>';}urls.push('<url><loc>'+xmlEscape(base+loc)+'</loc>'+stamp+'</url>');};
-  ['/','/kategori/tum-urunler','/kategori/yeni-sezon','/kategori/canta','/kategori/parfum','/kategori/pijama','/kategori/ev-yasam','/kategori/aksesuar','/kategori/indirim','/bilgi/hakkimizda','/bilgi/iletisim','/bilgi/sss','/bilgi/islem-rehberi','/bilgi/kargo-teslimat','/bilgi/iade-degisim','/bilgi/odeme','/yasal/gizlilik','/yasal/kvkk','/yasal/mesafeli-satis','/yasal/on-bilgilendirme','/yasal/cerez'].forEach(path=>add(path));
-  (d.categories||[]).filter(category=>category.active).forEach(category=>{const slug=String(category.name||'').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');if(slug&&!['canta','parfum','pijama','ev-yasam','aksesuar'].includes(slug))add('/kategori/'+encodeURIComponent(slug));});
-  (d.products||[]).filter(product=>product.active).forEach(product=>add('/urun/'+encodeURIComponent(String(product.id)),product.updatedAt||product.createdAt));
+  const activeProducts=(d.products||[]).filter(product=>product.active);
+  const add=(loc,lastmod,images)=>{let stamp='';if(lastmod){const parsed=new Date(lastmod);if(Number.isFinite(parsed.getTime()))stamp='<lastmod>'+xmlEscape(parsed.toISOString().slice(0,10))+'</lastmod>';}
+    const img=(images||[]).filter(Boolean).slice(0,8).map(u=>'<image:image><image:loc>'+xmlEscape(/^https?:\/\//i.test(u)?u:base+u)+'</image:loc></image:image>').join('');
+    urls.push('<url><loc>'+xmlEscape(base+loc)+'</loc>'+stamp+img+'</url>');};
+  ['/','/kategori/tum-urunler'].forEach(path=>add(path));
+  const withProducts=new Set(activeProducts.map(p=>categorySlug(p.category)));
+  const catSlugs=new Set();
+  (d.categories||[]).filter(category=>category.active).forEach(category=>{const slug=categorySlug(category.name);if(slug&&withProducts.has(slug))catSlugs.add(slug);});
+  ['canta','parfum','pijama'].forEach(slug=>{if(withProducts.has(slug))catSlugs.add(slug);});
+  catSlugs.forEach(slug=>add('/kategori/'+encodeURIComponent(slug)));
+  if(activeProducts.some(p=>Number(p.salePrice)>0&&Number(p.salePrice)<Number(p.price)))add('/kategori/indirim');
+  ['/bilgi/hakkimizda','/bilgi/iletisim','/bilgi/sss','/bilgi/islem-rehberi','/bilgi/kargo-teslimat','/bilgi/iade-degisim','/bilgi/odeme','/yasal/gizlilik','/yasal/kvkk','/yasal/mesafeli-satis','/yasal/on-bilgilendirme','/yasal/cerez'].forEach(path=>add(path));
+  activeProducts.forEach(product=>add('/urun/'+encodeURIComponent(String(product.id)),product.updatedAt||product.createdAt,(Array.isArray(product.images)&&product.images.length?product.images:[product.image])));
   res.set('Cache-Control','public, max-age=1800');
-  res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.join('')+'</urlset>');
+  res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">'+urls.join('')+'</urlset>');
+});
+// Google Merchant Center / Meta (Facebook-Instagram) katalog beslemesi
+const MERCHANT_CATEGORY={canta:'Apparel & Accessories > Handbags, Wallets & Cases > Handbags',parfum:'Health & Beauty > Personal Care > Cosmetics > Perfume & Cologne',pijama:'Apparel & Accessories > Clothing > Sleepwear & Loungewear'};
+app.get(['/feed/google.xml','/feed/merchant.xml'],(req,res)=>{
+  const base=publicSiteBase(req),d=db();
+  let ship=null;try{const sc=getShippingConfig();if(sc.configured&&sc.methods.length)ship=sc.methods[0];}catch(e){}
+  const tag=(n,v)=>'<g:'+n+'>'+xmlEscape(v)+'</g:'+n+'>';
+  const items=(d.products||[]).filter(p=>p.active).map(function(p){
+    const price=Number(p.price||0),sale=Number(p.salePrice||0);
+    const imgs=(Array.isArray(p.images)&&p.images.length?p.images:[p.image]).filter(Boolean).map(u=>/^https?:\/\//i.test(u)?u:base+u);
+    if(!(price>0)||!imgs.length)return '';
+    const slug=categorySlug(p.category),desc=plainText(p.longDescription||p.shortDescription||p.description,4900)||String(p.name||'');
+    let x='<item>'+tag('id',String(p.id))+'<title>'+xmlEscape(String(p.name||'').slice(0,150))+'</title><description>'+xmlEscape(desc)+'</description><link>'+xmlEscape(base+'/urun/'+p.id)+'</link>'+tag('image_link',imgs[0]);
+    imgs.slice(1,10).forEach(u=>{x+=tag('additional_image_link',u);});
+    x+=tag('availability',Number(p.stock||0)>0?'in_stock':'out_of_stock')+tag('price',price.toFixed(2)+' TRY');
+    if(sale>0&&sale<price)x+=tag('sale_price',sale.toFixed(2)+' TRY');
+    x+=tag('condition','new')+tag('brand',String(p.brand||'SZYASTORE').slice(0,70));
+    if(p.sku)x+=tag('mpn',String(p.sku).slice(0,70));else x+=tag('identifier_exists','no');
+    if(MERCHANT_CATEGORY[slug])x+=tag('google_product_category',MERCHANT_CATEGORY[slug]);
+    if(p.category)x+=tag('product_type',String(p.category));
+    if(slug==='pijama'||slug==='canta'||slug==='parfum')x+=tag('gender','female')+tag('age_group','adult');
+    if(Array.isArray(p.colors)&&p.colors.length)x+=tag('color',String(p.colors[0]&&p.colors[0].name||p.colors[0]).slice(0,40));
+    if(p.material)x+=tag('material',String(p.material).slice(0,100));
+    if(ship){const cur=(sale>0&&sale<price)?sale:price,free=ship.freeThreshold!=null&&ship.freeThreshold!==''&&cur>=Number(ship.freeThreshold);x+='<g:shipping><g:country>TR</g:country><g:service>'+xmlEscape(ship.name||'Kargo')+'</g:service><g:price>'+(free?0:Number(ship.fee||0)).toFixed(2)+' TRY</g:price></g:shipping>';}
+    return x+'</item>';
+  }).filter(Boolean);
+  res.set('Cache-Control','public, max-age=1800');
+  res.type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?><rss version="2.0" xmlns:g="http://base.google.com/ns/1.0"><channel><title>SZYASTORE</title><link>'+xmlEscape(base)+'/</link><description>SZYASTORE ürün kataloğu</description>'+items.join('')+'</channel></rss>');
 });
 
 app.get('/admin',(req,res)=>{res.set({'Cache-Control':'no-store, no-cache, must-revalidate, proxy-revalidate','Pragma':'no-cache','Expires':'0'});res.sendFile(path.join(__dirname,'public','admin.html'));});
@@ -2603,17 +2640,39 @@ function renderPage(name,meta){
   html=html.replace(/<link\b[^>]*rel="canonical"[^>]*>/i,'<link rel="canonical" href="'+htmlAttr(url)+'">');
   html=html.replace('"url":"/"','"url":"'+base+'/"').replace('"target":"/arama?q={search_term_string}"','"target":"'+base+'/arama?q={search_term_string}"');
   let head='<meta name="robots" content="'+(meta.noindex?'noindex,follow':'index,follow')+'">';
+  head+='<meta property="og:locale" content="tr_TR"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="'+htmlAttr(meta.title)+'"><meta name="twitter:description" content="'+htmlAttr(meta.description)+'"><meta name="twitter:image" content="'+htmlAttr(image)+'">';
+  (meta.jsonld||[]).forEach(function(obj){head+='<script type="application/ld+json">'+JSON.stringify(obj).replace(/</g,'\\u003c')+'</script>';});
   if(meta.product){
     const p=meta.product,price=Number(p.salePrice||p.price||0);
     const images=(Array.isArray(p.images)&&p.images.length?p.images:[p.image]).filter(Boolean).map(x=>/^https:\/\//i.test(x)?x:base+x);
     const ld={'@context':'https://schema.org','@type':'Product',name:String(p.name||''),description:String(p.shortDescription||p.description||'').slice(0,500),sku:p.sku?String(p.sku):undefined,brand:{'@type':'Brand',name:String(p.brand||'SZYASTORE')},image:images.length?images:undefined,category:String(p.category||''),
-      offers:{'@type':'Offer',url:url,priceCurrency:'TRY',price:price.toFixed(2),availability:Number(p.stock||0)>0?'https://schema.org/InStock':'https://schema.org/OutOfStock',itemCondition:'https://schema.org/NewCondition'}};
+      offers:{'@type':'Offer',url:url,priceCurrency:'TRY',price:price.toFixed(2),availability:Number(p.stock||0)>0?'https://schema.org/InStock':'https://schema.org/OutOfStock',itemCondition:'https://schema.org/NewCondition',seller:{'@type':'Organization',name:'SZYASTORE'}}};
+    ld.url=url;ld.mpn=p.sku?String(p.sku):undefined;
+    if(p.material)ld.material=String(p.material).slice(0,120);
+    if(Array.isArray(p.colors)&&p.colors.length)ld.color=String(p.colors[0]&&p.colors[0].name||p.colors[0]).slice(0,60);
+    try{
+      const sc=getShippingConfig();
+      if(sc.configured&&sc.methods.length){
+        const m=sc.methods[0],free=m.freeThreshold!=null&&m.freeThreshold!==''&&price>=Number(m.freeThreshold);
+        ld.offers.shippingDetails={'@type':'OfferShippingDetails',shippingRate:{'@type':'MonetaryAmount',value:free?0:Number(m.fee||0),currency:'TRY'},shippingDestination:{'@type':'DefinedRegion',addressCountry:'TR'},deliveryTime:{'@type':'ShippingDeliveryTime',handlingTime:{'@type':'QuantitativeValue',minValue:1,maxValue:2,unitCode:'DAY'}}};
+      }
+    }catch(e){}
+    ld.offers.hasMerchantReturnPolicy={'@type':'MerchantReturnPolicy',applicableCountry:'TR',returnPolicyCategory:'https://schema.org/MerchantReturnFiniteReturnWindow',merchantReturnDays:14};
     head+='<script type="application/ld+json">'+JSON.stringify(ld).replace(/</g,'\\u003c')+'</script>';
+    const catName=String(p.category||'').trim();
+    if(catName)head+='<script type="application/ld+json">'+JSON.stringify(breadcrumbLd(base,[['Ana Sayfa','/'],[catName,'/kategori/'+categorySlug(catName)],[String(p.name||''),'/urun/'+p.id]])).replace(/</g,'\\u003c')+'</script>';
   }
   return html.replace('</head>',head+'</head>');
 }
 function plainText(value,max){return String(value||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,max);}
 function categorySlug(name){return String(name||'').toLocaleLowerCase('tr-TR').replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');}
+function breadcrumbLd(base,items){return {'@context':'https://schema.org','@type':'BreadcrumbList',itemListElement:items.map(function(it,i){return {'@type':'ListItem',position:i+1,name:it[0],item:base+it[1]};})};}
+const CATEGORY_SEO={
+  'tum-urunler':{h:'Tüm Ürünler',t:'Tüm Ürünler | Kadın Çanta, Parfüm, Pijama | SZYASTORE',d:'SZYASTORE koleksiyonundaki kadın çanta, parfüm ve pijama takımı modellerinin tamamını keşfet. Güvenli ödeme, hızlı kargo ve 14 gün kolay iade.'},
+  'canta':{h:'Çanta',t:'Kadın Çanta Modelleri | El, Omuz ve Gece Çantaları | SZYASTORE',d:'Kadın el çantası, omuz çantası ve gece & davet çantası modellerini SZYASTORE’da keşfet. Günlük kombinlerden özel anlara şık çanta seçenekleri, güvenli ödeme ve hızlı kargo.'},
+  'parfum':{h:'Parfüm',t:'Kadın Parfüm Çeşitleri | SZYASTORE',d:'Kadın parfümü çeşitlerini SZYASTORE’da keşfet. Farklı koku karakterlerine sahip parfüm seçkisi, güvenli ödeme ve hızlı kargo ile kapında.'},
+  'pijama':{h:'Pijama Takımları',t:'Kadın Pijama Takımları ve Pijama Tulumları | SZYASTORE',d:'Kadın pijama takımı, şortlu pijama ve pijama tulumu modellerini SZYASTORE’da keşfet. Yumuşak dokulu, rahat ve şık gecelik seçenekleri; güvenli ödeme ve hızlı kargo.'}
+};
 const STATIC_CATEGORY_PAGES={'tum-urunler':'Tüm Ürünler','yeni-sezon':'Yeni Sezon','canta':'Çanta','parfum':'Parfüm','pijama':'Pijama Takımları','ev-yasam':'Ev & Yaşam','aksesuar':'Aksesuar','indirim':'İndirim'};
 const PRIVATE_PAGES={'/sepetim':'Sepetim','/favorilerim':'Favorilerim','/hesabim':'Hesabım','/siparis-takibi':'Sipariş Takibi','/arama':'Arama'};
 const DEFAULT_DESCRIPTION='SZYASTORE koleksiyonunu keşfet: çanta, parfüm, pijama takımları ve ev & yaşam ürünleri. Güvenli alışveriş, kolay iade ve sipariş takibi.';
@@ -2630,14 +2689,26 @@ app.get('*',(req,res)=>{
   const base=publicSiteBase(req);
   const pathname=(String(req.path||'/').replace(/\/+$/,'')||'/').toLowerCase();
   let meta=null;
-  if(pathname==='/')meta={title:'SZYASTORE | Kadın Modasında Yeni Tarz',description:DEFAULT_DESCRIPTION};
+  if(pathname==='/'){
+    const sellerPub=(function(){try{return getSeller(db());}catch(e){return {};}})();
+    const org={'@context':'https://schema.org','@type':'Organization',name:'SZYASTORE',url:base+'/',sameAs:['https://www.hepsiburada.com/magaza/szyastore']};
+    if(sellerPub.email)org.email=sellerPub.email;
+    if(sellerPub.phone)org.telephone=sellerPub.phone;
+    meta={title:'SZYASTORE | Kadın Çanta, Parfüm ve Pijama Takımı',description:'SZYASTORE’da kadın çanta, parfüm ve pijama takımı modellerini keşfet. Güvenli ödeme, hızlı kargo ve 14 gün kolay iade ile şık alışveriş.',jsonld:[org]};
+  }
   else if(PRIVATE_PAGES[pathname])meta={title:PRIVATE_PAGES[pathname]+' | SZYASTORE',description:DEFAULT_DESCRIPTION,noindex:true};
   else{
     let m=pathname.match(/^\/kategori\/([a-z0-9-]+)$/);
     if(m){
       let name=STATIC_CATEGORY_PAGES[m[1]];
       if(!name){const c=(db().categories||[]).find(x=>x.active&&categorySlug(x.name)===m[1]);if(c)name=c.name;}
-      if(name)meta={title:name+' | SZYASTORE',description:name+' ürünlerini SZYASTORE’da keşfet. Güvenli ödeme ve kolay iade.'};
+      if(name){
+        const seo=CATEGORY_SEO[m[1]];
+        meta={title:seo?seo.t:name+' | SZYASTORE',description:seo?seo.d:name+' ürünlerini SZYASTORE’da keşfet. Güvenli ödeme ve kolay iade.'};
+        const dd=db(),list=(dd.products||[]).filter(function(p){return p.active&&(m[1]==='tum-urunler'||categorySlug(p.category)===m[1]);}).slice(0,24);
+        meta.jsonld=[breadcrumbLd(base,[['Ana Sayfa','/'],[name,'/kategori/'+m[1]]]),
+          {'@context':'https://schema.org','@type':'CollectionPage',name:name,url:base+'/kategori/'+m[1],description:meta.description,mainEntity:{'@type':'ItemList',itemListElement:list.map(function(p,i){return {'@type':'ListItem',position:i+1,url:base+'/urun/'+p.id,name:String(p.name||'')};})}}];
+      }
     }
     m=pathname.match(/^\/(?:bilgi|yasal)\/([a-z0-9-]+)$/);
     if(m&&Object.prototype.hasOwnProperty.call(editableFooterPages,m[1]))meta={title:editableFooterPages[m[1]]+' | SZYASTORE',description:editableFooterPages[m[1]]+' – SZYASTORE'};

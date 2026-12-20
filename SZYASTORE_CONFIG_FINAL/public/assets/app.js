@@ -259,6 +259,12 @@ function renderWebsiteStructuredData() {
   const base=window.location.origin;
   node.textContent=JSON.stringify({'@context':'https://schema.org','@type':'WebSite',name:'SZYASTORE',url:base,inLanguage:'tr-TR',potentialAction:{'@type':'SearchAction',target:base+'/arama?q={search_term_string}','query-input':'required name=search_term_string'}});
 }
+const CATEGORY_SEO={
+  'tum-urunler':{t:'Tüm Ürünler | Kadın Çanta, Parfüm, Pijama | SZYASTORE',d:'SZYASTORE koleksiyonundaki kadın çanta, parfüm ve pijama takımı modellerinin tamamını keşfet. Güvenli ödeme, hızlı kargo ve 14 gün kolay iade.'},
+  'canta':{t:'Kadın Çanta Modelleri | El, Omuz ve Gece Çantaları | SZYASTORE',d:'Kadın el çantası, omuz çantası ve gece & davet çantası modellerini SZYASTORE’da keşfet. Günlük kombinlerden özel anlara şık çanta seçenekleri, güvenli ödeme ve hızlı kargo.'},
+  'parfum':{t:'Kadın Parfüm Çeşitleri | SZYASTORE',d:'Kadın parfümü çeşitlerini SZYASTORE’da keşfet. Farklı koku karakterlerine sahip parfüm seçkisi, güvenli ödeme ve hızlı kargo ile kapında.'},
+  'pijama':{t:'Kadın Pijama Takımları ve Pijama Tulumları | SZYASTORE',d:'Kadın pijama takımı, şortlu pijama ve pijama tulumu modellerini SZYASTORE’da keşfet. Yumuşak dokulu, rahat ve şık gecelik seçenekleri; güvenli ödeme ve hızlı kargo.'}
+};
 function setPageMeta(title, description, canonicalPath, imageUrl, forceNoIndex) {
   document.title = title;
   const descriptionNode = document.querySelector('meta[name="description"]');
@@ -1196,7 +1202,7 @@ function renderRoute() {
     const bestSection=$('#homeBestSellerSection');if(bestSection){bestSection.hidden=!best.length;if(best.length)renderProducts($('#homeBestSellerGrid'),best.sort(byManualOrder));initHomeCarousel($('#homeBestSellerGrid'));}
     const newSection=$('#homeNewArrivalsSection');if(newSection){newSection.hidden=!arrivals.length;if(arrivals.length)renderProducts($('#homeNewArrivalsGrid'),arrivals.sort(byManualOrder));initHomeCarousel($('#homeNewArrivalsGrid'));}
     renderRecentlyViewed();
-    setPageMeta('SZYASTORE | Stilini tamamlayan seçki','Çanta, parfüm, pijama takımları, aksesuar ve ev & yaşam ürünlerini SZYASTORE koleksiyonunda keşfet.','/');
+    setPageMeta('SZYASTORE | Kadın Çanta, Parfüm ve Pijama Takımı','SZYASTORE’da kadın çanta, parfüm ve pijama takımı modellerini keşfet. Güvenli ödeme, hızlı kargo ve 14 gün kolay iade ile şık alışveriş.','/');
     return;
   }
   if(isSearchPage){
@@ -1219,7 +1225,7 @@ function renderRoute() {
     $('#categoryDescription').textContent = activeCategory.description;
     visibleCategoryProducts = getCategoryProducts(activeCategory);
     sortCategoryProducts();
-    setPageMeta(activeCategory.name+' | SZYASTORE',activeCategory.description,'/kategori/'+activeCategory.slug);
+    const seoCat=CATEGORY_SEO[activeCategory.slug];setPageMeta(seoCat?seoCat.t:activeCategory.name+' | SZYASTORE',seoCat?seoCat.d:activeCategory.description,'/kategori/'+activeCategory.slug);
     return;
   }
   if (isFavoritesPage) {
