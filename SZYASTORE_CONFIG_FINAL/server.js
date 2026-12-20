@@ -804,7 +804,12 @@ function validateProductInput(body, partial) {
   const detailTextFields={shortDescription:500,longDescription:6000,sku:80,brand:100,material:180,dimensions:180,weight:60};
   Object.keys(detailTextFields).forEach(function(field){
     if(b[field]!==undefined||!partial){
-      result[field]=String(b[field]||'').replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,detailTextFields[field]);
+      if(field==='longDescription'){
+        // Uzun açıklamada satır sonlarını ve madde işaretlerini koru; diğer kontrol karakterlerini temizle.
+        result[field]=String(b[field]||'').replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g,'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim().slice(0,detailTextFields[field]);
+      } else {
+        result[field]=String(b[field]||'').replace(/[\x00-\x1f\x7f]/g,'').trim().slice(0,detailTextFields[field]);
+      }
     }
   });
   if (b.image!==undefined || !partial) { result.image=validImageReference(b.image); if(result.image===null) return {error:'Ürün görseli HTTPS adresi veya /uploads ya da /assets altındaki güvenli bir dosya olmalıdır.'}; }
