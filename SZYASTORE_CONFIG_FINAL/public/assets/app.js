@@ -6,6 +6,13 @@ document.addEventListener('error', event => {
 }, true);
 let store = { products: [], categories: [], cart: [], user: null };
 let storeLoaded = false; // mağaza verisi gelmeden 404 göstermemek için
+// Sayfa geçişlerinde ürün listesi sunucudan gelene kadar boş ekran görünmesin diye son bilinen liste hemen kullanılır (taze veri gelince güncellenir).
+try {
+  const snap = JSON.parse(window.sessionStorage.getItem('szyStoreSnap') || 'null');
+  if (snap && Array.isArray(snap.products) && Array.isArray(snap.categories) && Date.now() - Number(snap.t || 0) < 6 * 3600 * 1000) {
+    store.products = snap.products; store.categories = snap.categories;
+  }
+} catch (snapError) {}
 let activeCategory = null;
 let visibleCategoryProducts = [];
 const FAVORITES_KEY = 'szyastore_favorites_v1';
@@ -1383,6 +1390,7 @@ async function load() {
   const previousUser=store.user;
   store = await api('/api/store');
   storeLoaded = true;
+  try { window.sessionStorage.setItem('szyStoreSnap', JSON.stringify({ t: Date.now(), products: store.products || [], categories: store.categories || [] })); } catch (snapError) {}
   if(previousUser && (!store.user || previousUser.id!==store.user.id)) favoriteIds=[];
   if (store.user) {
     try {
