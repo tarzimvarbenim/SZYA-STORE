@@ -2746,6 +2746,29 @@ function cancelExpiredUnpaidOrders() {
     console.error('Otomatik iptal kontrolü tamamlanamadı: '+String(error&&error.message||error).slice(0,200));
   }
 }
+// Acil durum: Render'da ADMIN_PASSWORD_RESET ortam değişkeni verilirse yönetici şifresi bir kez bu değere ayarlanır.
+// Aynı değer tekrar uygulanmaz (şifre panelden değiştirildiyse geri dönmez). Giriş yaptıktan sonra değişkeni silin.
+function applyAdminPasswordReset() {
+  const password = String(process.env.ADMIN_PASSWORD_RESET || '');
+  if (!password) return;
+  if (!validNewPassword(password)) { console.warn('ADMIN_PASSWORD_RESET gecersiz: en az 10 karakter, buyuk harf, kucuk harf ve rakam icermelidir. Sifre degistirilmedi.'); return; }
+  try {
+    const data = db();
+    const marker = crypto.createHash('sha256').update(password).digest('hex');
+    if (data.storeSettings.adminPasswordResetMarker === marker) { console.log('ADMIN_PASSWORD_RESET daha once uygulandi; atlandi. Giris yaptiktan sonra bu degiskeni silin.'); return; }
+    const wanted = String(process.env.INITIAL_ADMIN_EMAIL || 'maisonszya@gmail.com').trim().toLowerCase();
+    const admins = data.users.filter(function (u) { return u.role === 'admin'; });
+    const user = admins.find(function (u) { return String(u.email || '').trim().toLowerCase() === wanted; }) || admins[0];
+    if (!user) { console.warn('ADMIN_PASSWORD_RESET: yonetici hesabi bulunamadi.'); return; }
+    user.password = newPasswordHashSync(password);
+    user.active = true;
+    data.storeSettings.adminPasswordResetMarker = marker;
+    save(data);
+    console.log('Yonetici sifresi ADMIN_PASSWORD_RESET ile sifirlandi: ' + user.email + ' (giris yaptiktan sonra degiskeni silin).');
+  } catch (error) {
+    console.warn('ADMIN_PASSWORD_RESET uygulanamadi: ' + String(error && error.message || error));
+  }
+}
 async function startServer() {
   if (String(process.env.MONGODB_URI || '').trim()) {
     try {
@@ -2761,6 +2784,7 @@ async function startServer() {
     if (useMongoSessions || useMongoStore) throw new Error('MongoDB requires MONGODB_URI');
     console.warn('MONGODB_URI bulunamadı. Yerel JSON geliştirme modu kullanılıyor; Atlas bağlantısı kurulmadı.');
   }
+  applyAdminPasswordReset();
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT gecersiz');
   let actualPort = PORT;
   let server;
