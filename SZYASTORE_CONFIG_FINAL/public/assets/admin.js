@@ -275,6 +275,57 @@ function productStock(p){
   if(Array.isArray(p.variantStocks))return p.variantStocks.reduce((sum,v)=>sum+Number(v.stock||0),0);
   return Number(p.stock||0);
 }
+
+const selectedProducts=new Set();let visibleProductIds=[];
+function updateProductBulkBar(){
+  const list=$('#productList');if(!list)return;
+  let bar=$('#productBulkBar');
+  if(!bar){
+    bar=document.createElement('div');bar.id='productBulkBar';bar.className='product-bulk-bar';
+    bar.innerHTML='<label class="checkline"><input type="checkbox" id="bulkSelectVisible"> Görünenlerin hepsini seç</label><span id="bulkSelectedCount" class="pill">0 seçili</span><button type="button" class="btn btn-soft btn-small" id="bulkDeactivate">Seçilenleri satıştan kaldır</button><button type="button" class="btn btn-danger btn-small" id="bulkDelete">Seçilenleri kalıcı sil</button><span id="bulkMessage" class="message" role="status"></span>';
+    list.parentNode.insertBefore(bar,list);
+  }
+  const known=new Set((adminData.products||[]).map(p=>Number(p.id)));
+  Array.from(selectedProducts).forEach(id=>{if(!known.has(id))selectedProducts.delete(id);});
+  const n=selectedProducts.size;
+  $('#bulkSelectedCount').textContent=n+' seçili';
+  $('#bulkDeactivate').disabled=!n;$('#bulkDelete').disabled=!n;
+  const all=$('#bulkSelectVisible');
+  const visSel=visibleProductIds.filter(id=>selectedProducts.has(id)).length;
+  all.checked=visibleProductIds.length>0&&visSel===visibleProductIds.length;
+  all.indeterminate=visSel>0&&visSel<visibleProductIds.length;
+}
+async function runProductBulk(kind){
+  const ids=Array.from(selectedProducts);if(!ids.length)return;
+  const byId=new Map((adminData.products||[]).map(p=>[Number(p.id),p]));
+  const msg='#bulkMessage';
+  if(kind==='delete'){
+    if(!confirm(ids.length+' ürün KALICI olarak silinecek. Bu işlem geri alınamaz.\n\nGeçmiş siparişlerde kullanılan ürünler silinmez, onlar için satıştan kaldırma önerilir.\n\nDevam edilsin mi?'))return;
+  }else if(!confirm(ids.length+' ürün satıştan kaldırılacak (pasif). Sonradan yeniden açabilirsiniz. Devam edilsin mi?'))return;
+  $('#bulkDelete').disabled=true;$('#bulkDeactivate').disabled=true;
+  let ok=0;const blocked=[],failed=[];
+  for(let i=0;i<ids.length;i++){
+    const id=ids[i];message(msg,(kind==='delete'?'Siliniyor… ':'Güncelleniyor… ')+(i+1)+'/'+ids.length,'');
+    try{
+      if(kind==='delete')await api('/api/admin/product/'+encodeURIComponent(id),{method:'DELETE'});
+      else await api('/api/admin/product/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({active:false})});
+      ok++;selectedProducts.delete(id);
+    }catch(err){
+      const p=byId.get(id);const name=p?p.name:('#'+id);
+      if(/sipari/i.test(String(err.message))&&kind==='delete')blocked.push(id);else failed.push(name+': '+err.message);
+    }
+  }
+  let extra='';
+  if(blocked.length){
+    if(confirm(blocked.length+' ürün geçmiş siparişlerde kullanıldığı için silinemedi. Bunları satıştan kaldırayım (pasife alayım) mı?')){
+      let moved=0;for(const id of blocked){try{await api('/api/admin/product/'+encodeURIComponent(id),{method:'PATCH',body:JSON.stringify({active:false})});moved++;selectedProducts.delete(id);}catch(e){failed.push('#'+id+': '+e.message);}}
+      extra=' '+moved+' ürün satış dışı bırakıldı (siparişte kullanıldığı için silinemedi).';
+    }else extra=' '+blocked.length+' ürün siparişte kullanıldığı için silinemedi.';
+  }
+  await refresh();showSection('products');
+  const text=(kind==='delete'?ok+' ürün kalıcı olarak silindi.':ok+' ürün satıştan kaldırıldı.')+extra+(failed.length?' Hatalar: '+failed.slice(0,3).join(' | '):'');
+  message('#globalMessage',text,failed.length?'error':'success');
+}
 function renderProducts(){
   const list=$('#productList');const all=(adminData.products||[]).slice();
   $('#productTotal').textContent=all.length+' ÜRÜN';fillCategorySelect();
@@ -294,6 +345,7 @@ function renderProducts(){
   else products.sort((a,b)=>new Date(b.createdAt||0)-new Date(a.createdAt||0));
   const activeCount=all.filter(p=>p.active).length,lowCount=all.filter(p=>p.active&&productStock(p)>0&&productStock(p)<=5).length,emptyCount=all.filter(p=>productStock(p)<=0).length;
   const summary=$('#productCatalogSummary');if(summary)summary.innerHTML='<span><b>'+products.length+'</b> sonuç</span><span><b>'+activeCount+'</b> yayında</span><span><b>'+lowCount+'</b> kritik stok</span><span><b>'+emptyCount+'</b> stokta yok</span>';
+  visibleProductIds=products.map(p=>Number(p.id));updateProductBulkBar();
   if(!products.length){list.innerHTML='<div class="empty">'+(all.length?'Filtreye uygun ürün bulunamadı.':'Henüz ürün eklenmemiş.')+'</div>';return;}
   list.innerHTML=products.map(p=>{
     const sizes=Array.isArray(p.sizes)?p.sizes:[],colors=Array.isArray(p.colors)?p.colors:[];
@@ -302,7 +354,7 @@ function renderProducts(){
     const variantsConfigured=Array.isArray(p.variantStocks);const hasVariantOptions=sizes.length||colors.length||variantsConfigured;
     const matrix='<div class="variant-stock-wrap p-variant-stock-wrap" '+(hasVariantOptions?'':'hidden')+'><div class="variant-stock-title">Beden / renk bazında stok</div><div class="variant-stock-grid p-variant-stock-matrix">'+(hasVariantOptions?variantMatrixHTML(sizes,colors,p.variantStocks,!variantsConfigured):'')+'</div><small class="variant-stock-help">Her kombinasyonun stoğu ayrı tutulur. Eski ürünlerde alanlar boşsa mevcut toplam stok korunur.</small></div>';
     const stock=productStock(p);const imageCount=(Array.isArray(p.images)?p.images.length:(p.image?1:0));
-    return '<article class="product-admin" data-product="'+Number(p.id)+'"><div>'+thumb+'</div><div><div class="product-admin-summary"><strong>'+esc(p.name)+'</strong><span>'+money(p.salePrice||p.price)+' · '+stock+' stok</span><span class="pill">'+(p.active?'Yayında':'Pasif')+'</span><span class="muted">'+imageCount+'/4 fotoğraf</span></div><details class="product-edit-details"><summary>Ürün detayını düzenle · Fotoğraf, beden, renk ve fiyat</summary><div class="product-admin-fields">'+
+    return '<article class="product-admin" data-product="'+Number(p.id)+'"><div class="product-select-cell"><label class="product-select"><input type="checkbox" class="p-select" '+(selectedProducts.has(Number(p.id))?'checked':'')+'> Seç</label>'+thumb+'</div><div><div class="product-admin-summary"><strong>'+esc(p.name)+'</strong><span>'+money(p.salePrice||p.price)+' · '+stock+' stok</span><span class="pill">'+(p.active?'Yayında':'Pasif')+'</span><span class="muted">'+imageCount+'/4 fotoğraf</span></div><details class="product-edit-details"><summary>Ürün detayını düzenle · Fotoğraf, beden, renk ve fiyat</summary><div class="product-admin-fields">'+
       '<div class="control"><label>Ürün adı</label><input class="p-name" maxlength="120" value="'+esc(p.name)+'"></div>'+
       '<div class="control"><label>Kategori</label><select class="p-category">'+categoryOptionsForProduct(p.category)+'</select></div>'+
       '<div class="control"><label>Fiyat</label><input class="p-price" type="number" min="0.01" step="0.01" value="'+Number(p.price||0)+'"></div>'+
@@ -735,6 +787,9 @@ $('#newVariantStockMatrix').addEventListener('input',()=>updateMatrixTotal($('#n
 $('#productForm').addEventListener('submit',async e=>{e.preventDefault();const button=$('#productSubmit');button.disabled=true;try{const payload=collectProductPayload(null,true);await api('/api/admin/product',{method:'POST',body:JSON.stringify(payload)});$('#productForm').reset();$('#newVariantStockMatrix').innerHTML='';$('#newVariantStockWrap').hidden=true;$('#pstock').readOnly=false;message('#productMessage','Ürün ve varyant stokları kataloğa eklendi.','success');await refresh();showSection('products');}catch(err){message('#productMessage',err.message,'error');}finally{button.disabled=false;}});
 $('#productList').addEventListener('change',e=>{const card=e.target.closest('[data-product]');if(!card)return;if(e.target.matches('.p-sizes,.p-colors')){const product=adminData.products.find(p=>Number(p.id)===Number(card.dataset.product));renderEditVariantMatrix(card,product||{});}});
 $('#productList').addEventListener('input',e=>{const card=e.target.closest('[data-product]');if(!card||!e.target.matches('.variant-stock-input'))return;updateMatrixTotal(card.querySelector('.p-variant-stock-matrix'),card.querySelector('.p-stock'));});
+$('#productList').addEventListener('change',e=>{if(!e.target.matches('.p-select'))return;const card=e.target.closest('[data-product]');const id=Number(card.getAttribute('data-product'));if(e.target.checked)selectedProducts.add(id);else selectedProducts.delete(id);updateProductBulkBar();});
+document.addEventListener('change',e=>{if(e.target&&e.target.id==='bulkSelectVisible'){visibleProductIds.forEach(id=>{if(e.target.checked)selectedProducts.add(id);else selectedProducts.delete(id);});document.querySelectorAll('#productList .p-select').forEach(c=>{c.checked=e.target.checked;});updateProductBulkBar();}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#bulkDelete,#bulkDeactivate');if(!b)return;runProductBulk(b.id==='bulkDelete'?'delete':'deactivate');});
 $('#productList').addEventListener('click',async e=>{
   const card=e.target.closest('[data-product]');if(!card)return;const id=card.dataset.product;
   const removeImage=e.target.closest('[data-remove-product-image]');if(removeImage){const area=card.querySelector('.p-images'),items=area.value.split('\n').map(x=>x.trim()).filter(Boolean);items.splice(Number(removeImage.dataset.removeProductImage),1);area.value=items.join('\n');card.querySelector('.p-image').value=items[0]||'';card.querySelector('.p-image-gallery').innerHTML=items.map((src,i)=>'<div class="admin-image-thumb"><img src="'+esc(src)+'"><button type="button" data-remove-product-image="'+i+'">×</button></div>').join('');return;}
