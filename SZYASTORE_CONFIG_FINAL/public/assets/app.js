@@ -5,6 +5,7 @@ document.addEventListener('error', event => {
   if (img && img.tagName === 'IMG' && img.hasAttribute('data-hide-on-error')) { img.style.display = 'none'; if (img.parentElement) img.parentElement.classList.add('image-unavailable'); }
 }, true);
 let store = { products: [], categories: [], cart: [], user: null };
+let storeLoaded = false; // mağaza verisi gelmeden 404 göstermemek için
 let activeCategory = null;
 let visibleCategoryProducts = [];
 const FAVORITES_KEY = 'szyastore_favorites_v1';
@@ -1145,7 +1146,8 @@ function renderRoute() {
   const isInfoPage = !!infoPage;
   const isCategoryPage = !!activeCategory;
   const isHomePage = path === '/' || path === '';
-  const isNotFoundPage = !(isHomePage || isCategoryPage || isSearchPage || isFavoritesPage || isCartPage || isInfoPage || isTrackingPage || isAccountPage || isProductPage);
+  const isPendingCategory = !storeLoaded && /^\/kategori\/[^/]+$/.test(path); // veri yüklenene kadar 404 flaşı olmasın
+  const isNotFoundPage = !(isHomePage || isCategoryPage || isPendingCategory || isSearchPage || isFavoritesPage || isCartPage || isInfoPage || isTrackingPage || isAccountPage || isProductPage);
   const home = $('#homeMain');
   const hero = $('.hero');
   const services = $('.services');
@@ -1379,6 +1381,7 @@ async function load() {
   await favoriteSaveQueue;
   const previousUser=store.user;
   store = await api('/api/store');
+  storeLoaded = true;
   if(previousUser && (!store.user || previousUser.id!==store.user.id)) favoriteIds=[];
   if (store.user) {
     try {
@@ -2274,4 +2277,4 @@ if(passwordResetToken&&/^[a-f0-9]{64}$/i.test(passwordResetToken)){
   modal('loginModal',true);
   if(window.history&&window.history.replaceState)window.history.replaceState({},document.title,window.location.pathname||'/');
 }
-load().catch(error => { console.error('Magaza verileri yuklenemedi:', error); try { renderRoute(); } catch (routeError) { console.error('Sayfa cizilemedi:', routeError); } });
+load().catch(error => { console.error('Magaza verileri yuklenemedi:', error); storeLoaded = true; try { renderRoute(); } catch (routeError) { console.error('Sayfa cizilemedi:', routeError); } });
