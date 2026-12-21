@@ -905,6 +905,7 @@ function initHomeCarousel(grid){
 }
 function renderProducts(container, items, options) {
   if (!container) return;
+  if (!storeLoaded && !items.length) { container.innerHTML = '<div class="empty-products"><h3>Ürünler yükleniyor…</h3></div>'; return; }
   container.innerHTML = items.map(product => productCard(product, options)).join('') ||
     '<div class="empty-products"><span>♡</span><h3>Bu kategoride henüz ürün bulunmuyor.</h3><p>Yeni ürünler eklendiğinde burada görüntülenecek.</p><a href="/">Ana sayfaya dön</a></div>';
 }
@@ -1276,7 +1277,7 @@ function sortCategoryProducts() {
   else if(mode==='name')products.sort((a,b)=>String(a.name).localeCompare(String(b.name),'tr'));
   else if(mode==='newest')products.sort((a,b)=>dateValue(b)-dateValue(a));
   else products.sort((a,b)=>Number(!!b.featured)-Number(!!a.featured)||Number(!!b.bestSeller)-Number(!!a.bestSeller)||dateValue(b)-dateValue(a));
-  const count=$('#categoryProductCount');if(count)count.textContent=products.length+' ürün';
+  const count=$('#categoryProductCount');if(count)count.textContent=(!storeLoaded&&!products.length)?'Yükleniyor…':products.length+' ürün';
   const summary=$('#categoryFilterSummary');if(summary){const active=[];if(state==='stock')active.push('Stokta');if(state==='sale')active.push('İndirimde');if(maxPrice!==null&&Number.isFinite(maxPrice)&&maxPrice>=0)active.push('Maks. '+money(maxPrice));summary.textContent=active.length?' · Filtre: '+active.join(' / '):' · Seçkin parçaları keşfedin';}
   renderProducts($('#categoryProductsGrid'),products);
 }
