@@ -2662,7 +2662,7 @@ function renderPage(name,meta){
         ld.offers.shippingDetails={'@type':'OfferShippingDetails',shippingRate:{'@type':'MonetaryAmount',value:free?0:Number(m.fee||0),currency:'TRY'},shippingDestination:{'@type':'DefinedRegion',addressCountry:'TR'},deliveryTime:{'@type':'ShippingDeliveryTime',handlingTime:{'@type':'QuantitativeValue',minValue:1,maxValue:2,unitCode:'DAY'}}};
       }
     }catch(e){}
-    ld.offers.hasMerchantReturnPolicy={'@type':'MerchantReturnPolicy',applicableCountry:'TR',returnPolicyCategory:'https://schema.org/MerchantReturnFiniteReturnWindow',merchantReturnDays:14};
+    ld.offers.hasMerchantReturnPolicy={'@type':'MerchantReturnPolicy',applicableCountry:'TR',returnPolicyCategory:'https://schema.org/MerchantReturnFiniteReturnWindow',merchantReturnDays:14,returnMethod:'https://schema.org/ReturnByMail',returnFees:'https://schema.org/ReturnShippingFees'};
     head+='<script type="application/ld+json">'+JSON.stringify(ld).replace(/</g,'\\u003c')+'</script>';
     const catName=String(p.category||'').trim();
     if(catName)head+='<script type="application/ld+json">'+JSON.stringify(breadcrumbLd(base,[['Ana Sayfa','/'],[catName,'/kategori/'+categorySlug(catName)],[String(p.name||''),'/urun/'+p.id]])).replace(/</g,'\\u003c')+'</script>';
@@ -2769,6 +2769,23 @@ function applyAdminPasswordReset() {
     console.warn('ADMIN_PASSWORD_RESET uygulanamadi: ' + String(error && error.message || error));
   }
 }
+// Eski sözleşme metnindeki "iade kargo ücreti Alıcıdan alınmaz" ifadesini yeni iade kargo politikasıyla günceller (yalnızca birebir eşleşirse).
+function migrateReturnShippingPolicy() {
+  try {
+    const data = db();
+    const page = data.pageContents && data.pageContents['mesafeli-satis'];
+    if (!page || typeof page.body !== 'string') return;
+    const oldText = 'ürün bildirimden itibaren 14 gün içinde {{RETURN_CARRIER}} ile iade edilir ve bu durumda iade kargo ücreti Alıcıdan alınmaz. Tahsil edilen tüm bedel yasal süre içinde, masrafsız ve tek seferde iade edilir.';
+    const newText = 'ürün bildirimden itibaren 14 gün içinde Alıcının seçeceği bir kargo firmasıyla iade edilir; iade kargo ücreti Alıcıya aittir. Ürünün ayıplı, hasarlı veya yanlış gönderilmiş olması halinde iade kargo ücreti Satıcıya aittir. Ürün bedeli ve standart teslimat bedeli yasal süre içinde ve tek seferde iade edilir.';
+    if (page.body.indexOf(oldText) < 0) return;
+    page.body = page.body.replace(oldText, newText);
+    page.updatedAt = new Date().toISOString();
+    save(data);
+    console.log('Mesafeli satis sozlesmesi iade kargo maddesi guncellendi.');
+  } catch (error) {
+    console.warn('Iade kargo maddesi guncellenemedi: ' + String(error && error.message || error));
+  }
+}
 async function startServer() {
   if (String(process.env.MONGODB_URI || '').trim()) {
     try {
@@ -2785,6 +2802,7 @@ async function startServer() {
     console.warn('MONGODB_URI bulunamadı. Yerel JSON geliştirme modu kullanılıyor; Atlas bağlantısı kurulmadı.');
   }
   applyAdminPasswordReset();
+  migrateReturnShippingPolicy();
   if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) throw new Error('PORT gecersiz');
   let actualPort = PORT;
   let server;
