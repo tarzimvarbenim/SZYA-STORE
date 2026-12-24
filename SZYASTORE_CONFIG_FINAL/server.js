@@ -358,6 +358,11 @@ if (process.env.NODE_ENV === 'production') {
   if (process.env.SZYA_UPLOAD_DIR === undefined) throw new Error('Configure persistent SZYA_UPLOAD_DIR');
   if (process.env.TRUST_PROXY !== '1') console.warn('UYARI: TRUST_PROXY=1 ayarlı değil. HTTPS bir proxy/yük dengeleyici arkasında çalışılıyorsa güvenli oturum çerezi gönderilmez ve giriş yapılamaz.');
 }
+// Reklam pikselleri: yalnızca geçerli ID tanımlıysa etkinleşir (Render ortam değişkenleri).
+const TRACKING_META = /^\d{8,20}$/.test(String(process.env.META_PIXEL_ID || '').trim()) ? String(process.env.META_PIXEL_ID).trim() : '';
+const TRACKING_TIKTOK = /^[A-Za-z0-9]{10,32}$/.test(String(process.env.TIKTOK_PIXEL_ID || '').trim()) ? String(process.env.TIKTOK_PIXEL_ID).trim() : '';
+const CSP_SCRIPT_EXTRA = [TRACKING_META ? 'https://connect.facebook.net' : '', TRACKING_TIKTOK ? 'https://analytics.tiktok.com' : ''].filter(Boolean).join(' ');
+const CSP_CONNECT_EXTRA = [TRACKING_META ? 'https://www.facebook.com https://connect.facebook.net' : '', TRACKING_TIKTOK ? 'https://analytics.tiktok.com https://*.tiktok.com https://*.tiktokw.us' : ''].filter(Boolean).join(' ');
 app.use(function (req, res, next) {
   res.set('X-Content-Type-Options', 'nosniff');
   res.set('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -378,12 +383,12 @@ app.use(function (req, res, next) {
     "object-src 'none'",
     "frame-ancestors 'none'",
     "form-action 'self' https://www.paytr.com",
-    "script-src 'self' https://www.paytr.com",
+    "script-src 'self' https://www.paytr.com" + (CSP_SCRIPT_EXTRA ? ' ' + CSP_SCRIPT_EXTRA : ''),
     "script-src-attr 'none'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data: https://fonts.gstatic.com",
-    "connect-src 'self' https://www.paytr.com",
+    "connect-src 'self' https://www.paytr.com" + (CSP_CONNECT_EXTRA ? ' ' + CSP_CONNECT_EXTRA : ''),
     "frame-src https://www.paytr.com",
     "media-src 'self'",
     "manifest-src 'self'"
@@ -979,7 +984,7 @@ function cleanFavoriteIds(input, data) {
   });
   return ids.slice(0, 500);
 }
-app.get('/api/store',(req,res)=>{res.set('Cache-Control','no-store');const d=db();res.json({products:d.products.filter(p=>p.active),categories:d.categories.filter(c=>c.active),campaign:d.campaign||{active:false},footerLinks:d.footerLinks||[],pageContents:d.pageContents||{},seller:publicSeller(d),shippingInfo:(function(){try{const c=getShippingConfig();return {methods:c.configured?c.methods.map(function(m){return {name:m.name,estimate:m.estimate||'',fee:m.fee,freeThreshold:m.freeThreshold};}):[]};}catch(e){return {methods:[]};}})(),user:req.session.user||null,cart:readCart(req,d)});});
+app.get('/api/store',(req,res)=>{res.set('Cache-Control','no-store');const d=db();res.json({tracking:{meta:TRACKING_META,tiktok:TRACKING_TIKTOK},products:d.products.filter(p=>p.active),categories:d.categories.filter(c=>c.active),campaign:d.campaign||{active:false},footerLinks:d.footerLinks||[],pageContents:d.pageContents||{},seller:publicSeller(d),shippingInfo:(function(){try{const c=getShippingConfig();return {methods:c.configured?c.methods.map(function(m){return {name:m.name,estimate:m.estimate||'',fee:m.fee,freeThreshold:m.freeThreshold};}):[]};}catch(e){return {methods:[]};}})(),user:req.session.user||null,cart:readCart(req,d)});});
 app.get('/api/me',(req,res)=>{res.set('Cache-Control','no-store');res.json({user:req.session.user||null});});
 app.get('/api/profile',requireAuth,(req,res)=>{
   res.set('Cache-Control','no-store');

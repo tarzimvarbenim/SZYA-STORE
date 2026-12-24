@@ -13,6 +13,84 @@ try {
     store.products = snap.products; store.categories = snap.categories;
   }
 } catch (snapError) {}
+
+// ---- Reklam pikselleri (Meta / TikTok): yalnızca ID tanımlıysa ve ziyaretçi açık rıza verirse çalışır ----
+const szyTrack = (function () {
+  const KEY = 'szyConsent';
+  let cfg = { meta: '', tiktok: '' }, state = 'off', queue = [], ready = false;
+  function consent() { try { return window.localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function setConsent(v) { try { window.localStorage.setItem(KEY, v); } catch (e) {} }
+  function enabled() { return !!(cfg.meta || cfg.tiktok); }
+  function loadScripts() {
+    if (ready) return; ready = true;
+    if (cfg.meta) {
+      !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); }; if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0; t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+      window.fbq('init', cfg.meta); window.fbq('track', 'PageView');
+    }
+    if (cfg.tiktok) {
+      !function (w, d, t) { w.TiktokAnalyticsObject = t; var ttq = w[t] = w[t] || []; ttq.methods = ['page', 'track', 'identify', 'instances', 'debug', 'on', 'off', 'once', 'ready', 'alias', 'group', 'enableCookie', 'disableCookie', 'holdConsent', 'revokeConsent', 'grantConsent'], ttq.setAndDefer = function (t, e) { t[e] = function () { t.push([e].concat(Array.prototype.slice.call(arguments, 0))); }; }; for (var i = 0; i < ttq.methods.length; i++) ttq.setAndDefer(ttq, ttq.methods[i]); ttq.instance = function (t) { for (var e = ttq._i[t] || [], n = 0; n < ttq.methods.length; n++) ttq.setAndDefer(e, ttq.methods[n]); return e; }, ttq.load = function (e, n) { var r = 'https://analytics.tiktok.com/i18n/pixel/events.js'; ttq._i = ttq._i || {}, ttq._i[e] = [], ttq._i[e]._u = r, ttq._t = ttq._t || {}, ttq._t[e] = +new Date, ttq._o = ttq._o || {}, ttq._o[e] = n || {}; var o = document.createElement('script'); o.type = 'text/javascript', o.async = !0, o.src = r + '?sdkid=' + e + '&lib=' + t; var a = document.getElementsByTagName('script')[0]; a.parentNode.insertBefore(o, a); }; ttq.load(cfg.tiktok); ttq.page(); }(window, document, 'ttq');
+    }
+  }
+  function send(name, d) {
+    d = d || {};
+    const val = Number(d.value || 0), cur = 'TRY', id = d.id != null ? String(d.id) : '';
+    try {
+      if (cfg.meta && window.fbq) {
+        const metaName = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'Purchase' }[name];
+        const payload = { value: val, currency: cur };
+        if (id) { payload.content_ids = [id]; payload.content_type = 'product'; }
+        if (d.name) payload.content_name = String(d.name).slice(0, 120);
+        if (metaName) window.fbq('track', metaName, payload, d.eventId ? { eventID: d.eventId } : undefined);
+      }
+      if (cfg.tiktok && window.ttq) {
+        const ttName = { ViewContent: 'ViewContent', AddToCart: 'AddToCart', InitiateCheckout: 'InitiateCheckout', Purchase: 'CompletePayment' }[name];
+        const payload = { value: val, currency: cur };
+        if (id) payload.contents = [{ content_id: id, content_type: 'product', content_name: String(d.name || '').slice(0, 120) }];
+        if (ttName) window.ttq.track(ttName, payload);
+      }
+    } catch (e) {}
+  }
+  function track(name, d) {
+    if (state === 'granted') send(name, d);
+    else if (state === 'pending') queue.push([name, d]);
+  }
+  function flush() { const q = queue; queue = []; q.forEach(function (x) { send(x[0], x[1]); }); }
+  function grant() { state = 'granted'; loadScripts(); flush(); pageEvents(); }
+  function banner() {
+    if (document.getElementById('cookieBanner')) return;
+    const box = document.createElement('div');
+    box.id = 'cookieBanner'; box.className = 'cookie-banner'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Çerez tercihleri');
+    box.innerHTML = '<p>Reklam ölçümü için Meta ve TikTok çerezlerini kullanmak istiyoruz. Onay vermezsen yalnızca zorunlu çerezler kullanılır. Ayrıntı: <a href="/yasal/cerez">Çerez Politikası</a></p><div class="cookie-banner-actions"><button type="button" class="cookie-btn" data-cookie="denied">Reddet</button><button type="button" class="cookie-btn" data-cookie="granted">Kabul et</button></div>';
+    document.body.appendChild(box);
+  }
+  function pageEvents() {
+    const m = location.pathname.match(/^\/(?:urun|product)\/(\d+)\/?$/i);
+    if (m) {
+      const p = (store.products || []).find(function (x) { return String(x.id) === m[1]; });
+      if (p) send('ViewContent', { id: p.id, name: p.name, value: Number(p.salePrice || p.price) || 0 });
+    }
+  }
+  function init(trackingCfg) {
+    cfg = { meta: String((trackingCfg && trackingCfg.meta) || ''), tiktok: String((trackingCfg && trackingCfg.tiktok) || '') };
+    if (!enabled()) { state = 'off'; return; }
+    const c = consent();
+    if (c === 'granted') grant();
+    else if (c === 'denied') state = 'denied';
+    else { state = 'pending'; banner(); }
+  }
+  document.addEventListener('click', function (e) {
+    const b = e.target.closest && e.target.closest('[data-cookie]');
+    if (b) {
+      const v = b.getAttribute('data-cookie'); setConsent(v);
+      const box = document.getElementById('cookieBanner'); if (box) box.remove();
+      if (v === 'granted') grant(); else { queue = []; state = 'denied'; if (ready) location.reload(); }
+      return;
+    }
+    const s = e.target.closest && e.target.closest('[data-cookie-settings]');
+    if (s) { e.preventDefault(); try { window.localStorage.removeItem(KEY); } catch (x) {} state = 'pending'; banner(); }
+  });
+  return { init: init, track: track, enabled: function () { return enabled(); } };
+})();
 let activeCategory = null;
 let visibleCategoryProducts = [];
 const FAVORITES_KEY = 'szyastore_favorites_v1';
@@ -127,9 +205,9 @@ const infoPages = {
     sections: [
       ['Hangi bilgileri topluyoruz?', '<p>Üyelik ve siparişler için ad-soyad, e-posta, telefon ve teslimat adresi; siparişlerine ait ürün, tutar, ödeme yöntemi ve durum bilgileri; hesap güvenliği için parolanın tek yönlü şifrelenmiş hali ve oturum bilgileri; güvenlik amacıyla IP adresi ve işlem kayıtları. Kart bilgilerin ödeme kuruluşu tarafından alınır, tarafımızca saklanmaz.</p>'],
       ['Bilgilerini ne için kullanıyoruz?', '<ul><li>Siparişini almak, hazırlamak, teslim etmek ve satış sonrası taleplerini yanıtlamak,</li><li>Hesabını oluşturmak ve güvenliğini sağlamak,</li><li>Vergi, ticaret ve tüketici mevzuatından doğan yükümlülüklerimizi yerine getirmek,</li><li>Açık onayın olması halinde kampanya ve duyuruları iletmek.</li></ul>'],
-      ['Kimlerle paylaşıyoruz?', '<p>Bilgilerini yalnızca gerektiği ölçüde; kargo firması, ödeme kuruluşu ve bankalar, barındırma, veritabanı ve e-posta altyapısı sağlayıcıları, mali müşavir ile kanunen yetkili kamu kurumlarıyla paylaşırız. Bilgilerini satmayız ve reklam amacıyla üçüncü kişilere vermeyiz.</p>'],
+      ['Kimlerle paylaşıyoruz?', '<p>Bilgilerini yalnızca gerektiği ölçüde; kargo firması, ödeme kuruluşu ve bankalar, barındırma, veritabanı ve e-posta altyapısı sağlayıcıları, mali müşavir ile kanunen yetkili kamu kurumlarıyla paylaşırız.</p>{{AD_SHARING_NOTE}}'],
       ['Güvenlik ve saklama', '<p>Verilerin şifreli bağlantı (HTTPS) üzerinden iletilir; parolalar geri döndürülemez biçimde saklanır ve yönetim erişimi yetki bazında sınırlandırılır. Verilerini işleme amacı ve yasal saklama süreleri boyunca saklar, süre sonunda siler, yok eder veya anonim hale getiririz.</p>'],
-      ['Çerezler', '<p>Sitemizde yalnızca oturum ve sepetin için gerekli olan zorunlu çerez kullanılır. Ayrıntılar için <a href="/yasal/cerez">Çerez Politikası</a> sayfasına bakabilirsin.</p>'],
+      ['Çerezler', '<p>{{COOKIE_SHORT_NOTE}} Ayrıntılar için <a href="/yasal/cerez">Çerez Politikası</a> sayfasına bakabilirsin.</p>'],
       ['İletişim', '<p>Kişisel verilerinle ilgili tüm soruların için {{SELLER_EMAIL}} adresine yazabilirsin. Haklarına ilişkin ayrıntılar <a href="/yasal/kvkk">KVKK Aydınlatma Metni</a> sayfasındadır.</p>']
     ]
   },
@@ -177,7 +255,7 @@ const infoPages = {
     lead: 'Sitemizde hangi çerezlerin ve tarayıcı depolama alanlarının kullanıldığını açıklar.',
     sections: [
       ['Kullandığımız çerezler', '<p>Sitemizde yalnızca hizmetin çalışması için zorunlu olan bir oturum çerezi kullanılır. Bu çerez; giriş yapmanı, sepetinin korunmasını ve güvenli işlem yapmanı sağlar. Tarayıcın kapandığında veya oturum süresi dolduğunda geçerliliğini yitirir.</p><p>Favorilerin, giriş yapmadığın durumlarda tarayıcının yerel depolama alanında saklanır.</p>'],
-      ['Reklam ve analiz çerezleri', '<p>Sitemizde reklam, pazarlama veya davranışsal analiz amaçlı çerez kullanılmamaktadır. Bu tür bir teknoloji kullanılmaya başlanırsa bu sayfa güncellenir ve gerekli durumlarda önceden açık rızan alınır.</p>'],
+      ['Reklam ve analiz çerezleri', '{{TRACKING_POLICY}}'],
       ['Çerezleri nasıl yönetebilirsin?', '<p>Tarayıcı ayarlarından çerezleri ve yerel depolama verilerini silebilir veya engelleyebilirsin. Zorunlu oturum çerezini engellemen halinde giriş yapma, sepet ve sipariş işlemleri çalışmayabilir.</p>']
     ]
   }
@@ -195,6 +273,12 @@ function shippingFeesText() {
   }).join(' ');
 }
 
+function trackingOn() { const t = store.tracking || {}; return !!(t.meta || t.tiktok); }
+function trackingPolicyHtml() {
+  if (!trackingOn()) return '<p>Sitemizde reklam, pazarlama veya davranışsal analiz amaçlı çerez kullanılmamaktadır. Bu tür bir teknoloji kullanılmaya başlanırsa bu sayfa güncellenir ve önceden açık rızan alınır.</p>';
+  const t = store.tracking || {}; const names = [t.meta ? 'Meta Pixel (Facebook / Instagram)' : '', t.tiktok ? 'TikTok Pixel' : ''].filter(Boolean).join(' ve ');
+  return '<p>Reklamlarımızın etkisini ölçmek ve ilgili kişilere göstermek için, yalnızca <strong>açık rıza vermen halinde</strong> ' + names + ' kullanılır. Bu araçlar; görüntülediğin ürünler, sepete ekleme, ödeme başlatma ve sipariş tutarı gibi bilgileri tarayıcı çerezleri aracılığıyla ilgili platforma aktarır. Kişisel verileri Meta Platforms Ireland Ltd. ve TikTok Technology Ltd. gibi yurt dışında yerleşik sağlayıcılara aktarılabilir.</p><p>Rıza vermek zorunda değilsin; reddetmen halinde bu çerezler yüklenmez ve alışveriş deneyimin değişmez. Tercihini istediğin zaman değiştirebilirsin: <a href="#" data-cookie-settings>Çerez tercihini değiştir</a>.</p>';
+}
 // Yönetim panelindeki satıcı bilgileriyle yasal sayfalardaki alanları doldurur.
 function fillSellerTokens(html) {
   const s = store.seller || {};
@@ -215,6 +299,9 @@ function fillSellerTokens(html) {
     DISPATCH: esc(v('dispatchTime') || 'Siparişler ödeme onayından sonra en kısa sürede kargoya verilir.'),
     SHIPPING_FEES: shippingFeesText(),
     UNPAID_TEXT: hours > 0 ? 'Sipariş tarihinden itibaren ' + hours + ' saat içinde ödemesi ulaşmayan siparişler otomatik olarak iptal edilir.' : '',
+    TRACKING_POLICY: trackingPolicyHtml(),
+    AD_SHARING_NOTE: trackingOn() ? '<p>Bilgilerini satmayız. Yalnızca açık rıza vermen halinde, reklam ölçümü amacıyla çerez ve piksel verileri Meta ve TikTok ile paylaşılır; rıza vermezsen paylaşılmaz.</p>' : '<p>Bilgilerini satmayız ve reklam amacıyla üçüncü kişilere vermeyiz.</p>',
+    COOKIE_SHORT_NOTE: trackingOn() ? 'Sitemizde oturum ve sepetin için gerekli zorunlu çerez kullanılır; açık rıza vermen halinde reklam ölçümü çerezleri de kullanılır.' : 'Sitemizde yalnızca oturum ve sepetin için gerekli olan zorunlu çerez kullanılır.',
     KEP_TEXT: v('kep') ? ', ' + esc(v('kep')) + ' KEP adresine' : ''
   };
   return String(html || '').replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => Object.prototype.hasOwnProperty.call(map, key) ? map[key] : match);
@@ -1324,6 +1411,13 @@ function formatDateTime(value) {
 function renderAccountOrders(orders) {
   const container=$('#accountOrders');
   if(!container)return;
+  try{
+    let done=[];try{done=JSON.parse(window.localStorage.getItem('szyPurchased')||'[]');}catch(e){}
+    (Array.isArray(orders)?orders:[]).forEach(function(o){
+      if(o&&o.paymentStatus==='Ödeme alındı'&&done.indexOf(o.id)<0){szyTrack.track('Purchase',{value:Number(o.total)||0,eventId:'order-'+o.id});done.push(o.id);}
+    });
+    window.localStorage.setItem('szyPurchased',JSON.stringify(done.slice(-50)));
+  }catch(trackError){}
   if(!Array.isArray(orders)||!orders.length){
     container.innerHTML='<div class="account-orders-empty"><span>♡</span><div><h3>Henüz siparişin bulunmuyor.</h3><p>İlk siparişini verdiğinde sipariş bilgilerin burada listelenecek.</p></div><a href="/">Alışverişe başla →</a></div>';
     return;
@@ -1390,6 +1484,7 @@ async function load() {
   const previousUser=store.user;
   store = await api('/api/store');
   storeLoaded = true;
+  try { szyTrack.init(store.tracking); } catch (trackError) {}
   try { window.sessionStorage.setItem('szyStoreSnap', JSON.stringify({ t: Date.now(), products: store.products || [], categories: store.categories || [] })); } catch (snapError) {}
   if(previousUser && (!store.user || previousUser.id!==store.user.id)) favoriteIds=[];
   if (store.user) {
@@ -1507,6 +1602,7 @@ document.addEventListener('click', async event => {
     const data=await api('/api/cart/add',{method:'POST',body:JSON.stringify({productId,qty:requestedQty,size:sizeElement?sizeElement.value:'',color:colorElement?colorElement.value:''})});
     store.cart=data.cart||[];
     updateCartBadge(store.cart);
+    try{const tp=(store.products||[]).find(function(x){return Number(x.id)===Number(productId);});if(tp)szyTrack.track('AddToCart',{id:tp.id,name:tp.name,value:(Number(tp.salePrice||tp.price)||0)*(Number(requestedQty)||1)});}catch(trackError){}
     if(isDetail){
       addButton.dataset.addedToCart='1';
       addButton.textContent='SATIN AL';
@@ -2068,6 +2164,7 @@ async function startCheckoutFlow() {
       if(message)message.textContent='Şu anda sipariş alınamıyor. Lütfen daha sonra tekrar dene.';
       return;
     }
+    try { szyTrack.track('InitiateCheckout', { value: Number(cartData.subtotal == null ? cartData.total : cartData.subtotal) || 0 }); } catch (trackError) {}
     const profileData = await api('/api/profile');
     const profile = profileData.profile || {};
     $('#checkoutName').value = profile.name || store.user.name || '';
